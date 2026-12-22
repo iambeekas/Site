@@ -450,7 +450,7 @@
       BikashBlog.fetchPostById(id)
         .then(function(p) {
           applySeo(p, id);
-          var articleText = (p.contentHtml || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
+          var articleText = (p.contentHtml || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
           var readMinutes = Math.max(1, Math.ceil(articleText.split(' ').filter(Boolean).length / 220));
           root.innerHTML =
             '<div class="article-shell">' +
