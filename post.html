@@ -251,6 +251,37 @@
 
 
 
+    /* Copyable JavaScript/code panels */
+    .post-code-panel {
+      margin:1.6rem 0 2rem;border:1px solid var(--border-tint);
+      border-radius:13px;overflow:hidden;background:#111827;
+      box-shadow:0 10px 28px rgba(15,23,42,.10);
+    }
+    .post-code-toolbar {
+      min-height:45px;padding:.55rem .8rem .55rem 1rem;display:flex;
+      align-items:center;justify-content:space-between;gap:1rem;
+      background:#1f2937;color:#e5e7eb;border-bottom:1px solid #374151;
+      font:600 .76rem 'DM Sans',sans-serif;
+    }
+    .post-code-toolbar button {
+      border:1px solid #64748b;border-radius:7px;padding:.38rem .7rem;
+      background:#374151;color:#fff;font:600 .75rem 'DM Sans',sans-serif;
+      cursor:pointer;white-space:nowrap;
+    }
+    .post-code-toolbar button:hover { background:#4b5563; }
+    .post-code-panel pre {
+      margin:0!important;padding:1.15rem 1.2rem!important;max-width:100%;
+      overflow:auto;background:#111827!important;color:#e5e7eb!important;
+      border:0!important;border-radius:0!important;
+      font: .84rem/1.75 ui-monospace,SFMono-Regular,Consolas,monospace!important;
+      white-space:pre!important;tab-size:2;
+    }
+    .post-code-panel code { padding:0!important;background:transparent!important;
+      color:inherit!important;font:inherit!important;white-space:inherit!important; }
+    @media(max-width:600px) {
+      .post-code-panel pre { padding:.9rem!important;font-size:.78rem!important; }
+    }
+
     /* ===== Rich article content: tables, code, callouts and media ===== */
     .post-body > :first-child { margin-top: 0; }
     .post-body h4,.post-body h5,.post-body h6 {
@@ -400,6 +431,75 @@
   <script src="js/contentful-blog.js"></script>
   <script>
 
+    // Turn the JavaScript example stored as ordinary Contentful text into a
+    // selectable code panel with a one-click copy control.
+    function enhanceArticleCodeBlocks() {
+      var article = document.querySelector('.post-body');
+      if (!article) return;
+      var paragraphs = Array.prototype.slice.call(article.querySelectorAll('p'));
+      for (var i = 0; i < paragraphs.length; i++) {
+        var first = paragraphs[i];
+        var firstText = (first.innerText || first.textContent || '').trim();
+        if (!/function\\s+addFeedbackToExistingForm\\s*\\(/.test(firstText)) continue;
+
+        var collected = [];
+        var last = i;
+        var complete = false;
+        for (var j = i; j < paragraphs.length; j++) {
+          var line = (paragraphs[j].innerText || paragraphs[j].textContent || '').trim();
+          collected.push(line);
+          last = j;
+          if (/^}\\s*;?\\s*$/.test(line) || /}\\s*;?\\s*$/.test(line)) {
+            complete = true;
+            break;
+          }
+        }
+        if (!complete) continue;
+
+        var panel = document.createElement('div');
+        panel.className = 'post-code-panel';
+        var toolbar = document.createElement('div');
+        toolbar.className = 'post-code-toolbar';
+        var label = document.createElement('span');
+        label.textContent = 'JavaScript';
+        var copy = document.createElement('button');
+        copy.type = 'button';
+        copy.textContent = 'Copy code';
+        var pre = document.createElement('pre');
+        var code = document.createElement('code');
+        code.textContent = collected.join('\\n');
+        pre.appendChild(code);
+        toolbar.appendChild(label);
+        toolbar.appendChild(copy);
+        panel.appendChild(toolbar);
+        panel.appendChild(pre);
+        copy.addEventListener('click', function(target, button) {
+          return function() {
+            var value = target.textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(value).then(function() {
+                button.textContent = 'Copied!';
+                setTimeout(function(){ button.textContent = 'Copy code'; }, 1600);
+              }).catch(function(){ button.textContent = 'Select code to copy'; });
+            } else {
+              var range = document.createRange();
+              range.selectNodeContents(target);
+              var selection = window.getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+              button.textContent = 'Select and copy';
+            }
+          };
+        }(code, copy));
+
+        first.parentNode.insertBefore(panel, first);
+        for (var k = i; k <= last; k++) {
+          if (paragraphs[k].parentNode) paragraphs[k].parentNode.removeChild(paragraphs[k]);
+        }
+        i = last;
+      }
+    }
+
     function shareArticle() {
       var data = { title: document.title, url: window.location.href };
       if (navigator.share) navigator.share(data).catch(function(){});
@@ -534,6 +634,7 @@
               '<article class="post-body">' + (p.contentHtml || '<p></p>') + '</article>' +
               '<div class="article-end"><div><strong>Enjoyed this article?</strong><span>Explore more practical insights and resources.</span></div><a class="back-link" href="/blog.html">← Explore all articles</a></div>' +
             '</div>';
+          enhanceArticleCodeBlocks();
 
         })
         .catch(function(err) {
