@@ -33,6 +33,12 @@
         return '<h2>' + (node.content || []).map(nodeToHtml).join('') + '</h2>';
       case 'heading-3':
         return '<h3>' + (node.content || []).map(nodeToHtml).join('') + '</h3>';
+      case 'heading-4':
+        return '<h4>' + (node.content || []).map(nodeToHtml).join('') + '</h4>';
+      case 'heading-5':
+        return '<h5>' + (node.content || []).map(nodeToHtml).join('') + '</h5>';
+      case 'heading-6':
+        return '<h6>' + (node.content || []).map(nodeToHtml).join('') + '</h6>';
       case 'unordered-list':
         return '<ul>' + (node.content || []).map(nodeToHtml).join('') + '</ul>';
       case 'ordered-list':
@@ -41,6 +47,15 @@
         return '<li>' + (node.content || []).map(nodeToHtml).join('') + '</li>';
       case 'blockquote':
         return '<blockquote>' + (node.content || []).map(nodeToHtml).join('') + '</blockquote>';
+      case 'table':
+        return '<div class="post-table-wrap" role="region" aria-label="Scrollable table" tabindex="0"><table class="post-table"><tbody>' +
+          (node.content || []).map(nodeToHtml).join('') + '</tbody></table></div>';
+      case 'table-row':
+        return '<tr>' + (node.content || []).map(nodeToHtml).join('') + '</tr>';
+      case 'table-header-cell':
+        return '<th scope="col">' + (node.content || []).map(nodeToHtml).join('') + '</th>';
+      case 'table-cell':
+        return '<td>' + (node.content || []).map(nodeToHtml).join('') + '</td>';
       case 'hr':
         return '<hr/>';
       case 'text': {
@@ -53,12 +68,41 @@
         });
         return t;
       }
-      case 'hyperlink':
-        return '<a href="' + escapeHtml((node.data && node.data.uri) || '#') + '" target="_blank" rel="noopener">' +
+      case 'hyperlink': {
+        const href = safeLink((node.data && node.data.uri) || '');
+        return '<a href="' + escapeHtml(href || '#') + '"' +
+          (isExternalLink(href) ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' +
           (node.content || []).map(nodeToHtml).join('') + '</a>';
+      }
+      case 'entry-hyperlink':
+      case 'resource-hyperlink':
+        return (node.content || []).map(nodeToHtml).join('');
+      case 'embedded-asset-block':
+      case 'embedded-asset-inline': {
+        const fields = node.data && node.data.target && node.data.target.fields;
+        const file = fields && fields.file;
+        const url = file && file.url ? safeLink(file.url) : '';
+        if (!url) return '';
+        const src = url.indexOf('//') === 0 ? 'https:' + url : url;
+        const alt = (fields && fields.description) || (fields && fields.title) || 'Article image';
+        const imageHtml = '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt) + '" loading="lazy">';
+        return node.nodeType === 'embedded-asset-inline' ? imageHtml : '<figure class="post-figure">' + imageHtml +
+          (fields && fields.title ? '<figcaption>' + escapeHtml(fields.title) + '</figcaption>' : '') + '</figure>';
+      }
       default:
         return (node.content || []).map(nodeToHtml).join('');
     }
+  }
+
+  function safeLink(value) {
+    const link = String(value || '').trim();
+    if (/^(https?:|mailto:|tel:)/i.test(link)) return link;
+    if (/^(\/|#|\?)/.test(link) && !/^\/\//.test(link)) return link;
+    return '';
+  }
+
+  function isExternalLink(value) {
+    return /^https?:\/\//i.test(String(value || ''));
   }
 
   function escapeHtml(s) {
