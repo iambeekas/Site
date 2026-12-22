@@ -440,7 +440,7 @@
       for (var i = 0; i < paragraphs.length; i++) {
         var first = paragraphs[i];
         var firstText = (first.innerText || first.textContent || '').trim();
-        if (!/function\\s+addFeedbackToExistingForm\\s*\\(/.test(firstText)) continue;
+        if (!/function\s+addFeedbackToExistingForm\s*\(/.test(firstText)) continue;
 
         var collected = [];
         var last = i;
@@ -449,7 +449,7 @@
           var line = (paragraphs[j].innerText || paragraphs[j].textContent || '').trim();
           collected.push(line);
           last = j;
-          if (/^}\\s*;?\\s*$/.test(line) || /}\\s*;?\\s*$/.test(line)) {
+          if (/^}\s*;?\s*$/.test(line) || /}\s*;?\s*$/.test(line)) {
             complete = true;
             break;
           }
@@ -467,7 +467,7 @@
         copy.textContent = 'Copy code';
         var pre = document.createElement('pre');
         var code = document.createElement('code');
-        code.textContent = collected.join('\\n');
+        code.textContent = collected.join('\n');
         pre.appendChild(code);
         toolbar.appendChild(label);
         toolbar.appendChild(copy);
