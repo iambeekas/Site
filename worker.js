@@ -105,7 +105,7 @@ async function adminAnalytics(request, env) {
         GROUP BY device_type ORDER BY completed DESC`).bind(...range).all(),
       db.prepare(`SELECT file_size_bucket, SUM(event_count) AS completed
         FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='processing_completed'
-        GROUP BY file_size_bucket ORDER BY completed DESC`).bind(...range).all()
+        GROUP BY file_size_bucket ORDER BY completed DESC`).bind(...range).all(),
       db.prepare(`SELECT event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY event_type ORDER BY clicks DESC`).bind(...range).all(),
       db.prepare(`SELECT tool_id AS target, event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY tool_id,event_type ORDER BY clicks DESC LIMIT 50`).bind(...range).all()
     ]);
@@ -182,7 +182,7 @@ export default {
       if (html.includes("</body>") && !html.includes("/js/analytics.js")) {
         const headers = new Headers(assetResponse.headers);
         headers.delete("content-length"); headers.delete("content-encoding"); headers.delete("etag");
-        const instrumented = html.replace(/<\\/body>/i, "<script src=\"/js/analytics.js\" defer></script></body>");
+        const instrumented = html.replace(/<\/body>/i, "<script src=\"/js/analytics.js\" defer></script></body>");
         return withSecurityHeaders(new Response(instrumented, {status:assetResponse.status,statusText:assetResponse.statusText,headers}));
       }
     }
