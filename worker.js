@@ -179,7 +179,7 @@ export default {
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
     if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
     const assetResponse = await env.ASSETS.fetch(request);
-    if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") &&
+   if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") && url.pathname !== "/tools.html" &&
         (assetResponse.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
       const html = await assetResponse.text();
       if (html.includes("</body>") && !html.includes("analytics.js")) {
