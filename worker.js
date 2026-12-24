@@ -179,6 +179,11 @@ async function adminAnalytics(request, env) {
   }
 }
 export default {
+  async scheduled(controller, env) {
+    if (!env.ANALYTICS_DB) return;
+    const cutoff = Math.floor(Date.now()/1000) - 35*86400;
+    await env.ANALYTICS_DB.prepare("DELETE FROM analytics_sessions WHERE last_seen < ?").bind(cutoff).run();
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/post.html" && url.searchParams.get("id") === "55bf63glfw3loksBmWcOps") {
