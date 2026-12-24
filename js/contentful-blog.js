@@ -56,6 +56,8 @@
         return '<th scope="col">' + (node.content || []).map(nodeToHtml).join('') + '</th>';
       case 'table-cell':
         return '<td>' + (node.content || []).map(nodeToHtml).join('') + '</td>';
+      case 'hardBreak':
+        return '<br/>';
       case 'hr':
         return '<hr/>';
       case 'text': {
