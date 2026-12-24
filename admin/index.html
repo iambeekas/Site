@@ -67,7 +67,7 @@
   </section>
   <section class="grid">
     <article class="panel"><h2>Daily activity</h2><div id="daily" class="bars"><p class="empty">Waiting for data…</p></div></article>
-    <article class="panel"><h2>Completed processing by device</h2><div id="devices" class="bars"><p class="empty">Waiting for data…</p></div></article>
+    <article class="panel"><h2>Page views by device</h2><div id="devices" class="bars"><p class="empty">Waiting for data…</p></div></article>
   </section>
   <section class="grid">
     <article class="panel"><h2>Most-used tools</h2><div class="table-wrap"><table><thead><tr><th>Tool</th><th class="num">Selections</th><th class="num">Completed</th><th class="num">Failed</th><th class="num">Avg. time</th></tr></thead><tbody id="tools"><tr><td colspan="5" class="empty">Waiting for data…</td></tr></tbody></table></div></article>
@@ -153,7 +153,7 @@
     renderClickTargets(data,pageSelect.value);
     const days=data.daily.slice(-30);
     bars("daily",days,"page_views",r=>r.day);
-    bars("devices",data.devices,"completed",r=>r.device_type);
+    bars("devices",data.page_devices||[],"views",r=>r.device_type);
     bars("sizes",data.file_sizes,"completed",r=>r.file_size_bucket);
     const body=$("tools");body.replaceChildren();
     if(!data.tools.length){body.innerHTML='<tr><td colspan="5" class="empty">No tool activity for this period.</td></tr>'}
@@ -203,6 +203,7 @@
     latest.devices.forEach(r=>rows.push(["Device",r.device_type,"completed",r.completed]));
     (latest.click_summary || []).forEach(r=>rows.push(["Clicks","",r.event_type,r.clicks]));
     (latest.click_targets || []).forEach(r=>rows.push(["Click target",r.target,r.event_type,r.clicks]));
+    (latest.pages || []).forEach(r=>rows.push(["Page",r.page_path,"views",r.views]),(latest.pages || []).forEach(r=>rows.push(["Page",r.page_path,"clicks",r.clicks]));
     latest.file_sizes.forEach(r=>rows.push(["File size",r.file_size_bucket,"completed",r.completed]));
     const blob=new Blob(["\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bikasb-analytics-"+latest.range.start+"-to-"+latest.range.end+".csv";a.click();URL.revokeObjectURL(url);
