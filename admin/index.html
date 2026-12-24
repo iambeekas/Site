@@ -151,6 +151,13 @@
   }
   function render(data){
     const s=data.summary;
+    const ss=data.sessions||{};
+    $("uniqueVisitors").textContent=number(ss.unique_visitors);
+    $("sessions").textContent=number(ss.sessions);
+    $("bounceRate").textContent=(ss.bounce_rate||0)+"%";
+    $("sessionDuration").textContent=duration((ss.avg_duration_seconds||0)*1000);
+    $("engagedSessions").textContent=number(ss.engaged_sessions);
+    $("pagesPerSession").textContent=ss.sessions?(Number(ss.session_page_views||0)/Number(ss.sessions)).toFixed(2):"—";
     $("pageViews").textContent=number(s.page_views);$("selections").textContent=number(s.tool_selections);
     $("completed").textContent=number(s.processing_completed);$("failed").textContent=number(s.processing_failed);
     $("started").textContent=number(s.processing_started);$("rate").textContent=s.success_rate+"%";
@@ -166,8 +173,9 @@
     if((data.pages||[]).some(p=>p.page_path===previous))pageSelect.value=previous;
     renderPageDetails(data,pageSelect.value);
     renderClickTargets(data,pageSelect.value);
-    const days=data.daily.slice(-30);
-    bars("daily",days,"page_views",r=>r.day);
+    drawDailyChart(data.daily||[]);
+    bars("sources",data.sources||[],"sessions",r=>r.source);
+    bars("landingPages",data.landing_pages||[],"sessions",r=>r.landing_page);
     bars("devices",data.page_devices||[],"views",r=>r.device_type);
     bars("sizes",data.file_sizes,"completed",r=>r.file_size_bucket);
     const body=$("tools");body.replaceChildren();
@@ -275,7 +283,9 @@
   });
   $("logout").addEventListener("click",async()=>{await fetch("/admin/api/logout",{method:"POST",credentials:"same-origin"}).catch(()=>{});latest=null;dashboard.hidden=true;loginPanel.hidden=false;setStatus("Signed out.");});
   $("filters").addEventListener("submit",event=>{event.preventDefault();load()});
-  $("pageSelect").addEventListener("change",()=>{if(latest){renderPageDetails(latest,$("pageSelect").value);renderClickTargets(latest,$("pageSelect").value)}});\n  $("chartMetric").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});\n  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
+  $("pageSelect").addEventListener("change",()=>{if(latest){renderPageDetails(latest,$("pageSelect").value);renderClickTargets(latest,$("pageSelect").value)}});
+  $("chartMetric").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
+  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});\n  $("chartMetric").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});\n  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
   (async()=>{try{const response=await fetch("/admin/api/analytics?start="+encodeURIComponent($("start").value)+"&end="+encodeURIComponent($("end").value),{credentials:"same-origin",cache:"no-store"});if(response.ok){latest=await response.json();render(latest);setStatus("Analytics loaded. Session analytics include only consenting visitors.");loadComparison($( "start").value,$("end").value);showDashboard();}}catch(e){setStatus(e.message,true)}})();
 })();
 </script>
