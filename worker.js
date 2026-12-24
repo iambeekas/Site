@@ -184,7 +184,8 @@ export default {
     if (url.pathname === "/post.html" && url.searchParams.get("id") === "55bf63glfw3loksBmWcOps") {
       return withSecurityHeaders(Response.redirect("https://bikasb.com.np/blog.html",301));
     }
-    if (url.pathname === "/api/analytics/session") return sessionAnalytics(request,env);\n    if (url.pathname === "/api/analytics") {
+    if (url.pathname === "/api/analytics/session") return sessionAnalytics(request,env);
+    if (url.pathname === "/api/analytics") {
       if (request.method !== "POST") return json({error:"Method not allowed"},405);
       if (request.headers.get("Origin") !== ALLOWED_ORIGIN) return json({error:"Forbidden origin"},403);
       if (!(request.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")) return json({error:"JSON required"},415);
