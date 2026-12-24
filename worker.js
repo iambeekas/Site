@@ -195,7 +195,10 @@ export default {
           assetFetch: "completed",
           status: response.status,
           contentType: response.headers.get("content-type"),
-          contentLength: response.headers.get("content-length")
+          contentLength: response.headers.get("content-length"),
+          location: response.headers.get("location"),
+          responseUrl: response.url,
+          statusText: response.statusText
         }, null, 2), {
           status: 200,
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
