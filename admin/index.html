@@ -37,7 +37,7 @@
 </head>
 <body>
 <main class="shell">
-<section class="panel" id="loginPanel" style="max-width:420px;margin:8vh auto 24px;padding:24px"><h1 style="font-size:1.5rem">Admin sign in</h1><p class="sub">Enter your private dashboard password.</p><form id="loginForm" style="display:grid;gap:12px;margin-top:18px"><label>Admin password <input id="password" type="password" autocomplete="current-password" required maxlength="1024"></label><button id="loginButton" type="submit">Sign in</button><p class="status" id="loginStatus" role="status" hidden></p></form></section>
+<section class="panel" id="loginPanel" style="max-width:420px;margin:8vh auto 24px;padding:24px"><h1 style="font-size:1.5rem">Admin sign in</h1><p class="sub">Enter your private dashboard password.</p><form id="loginForm" style="display:grid;gap:12px;margin-top:18px"><label>Admin password <input id="password" type="password" autocomplete="current-password" required maxlength="1024"></label><button id="loginButton" type="submit">Sign in</button><p class="status" id="configStatus" role="status" aria-live="polite" hidden></p><p class="status" id="loginStatus" role="status" hidden></p></form></section>
 <div id="dashboard" hidden>
   <header>
     <div><h1>BikasB Analytics</h1><p class="sub">Privacy-first, aggregated PDF tools usage</p></div>
@@ -81,6 +81,24 @@
   let latest = null;
   const loginPanel=$("loginPanel"), dashboard=$("dashboard");
   function showDashboard(){loginPanel.hidden=true;dashboard.hidden=false;load()}
+  (async()=>{
+    const status=$("configStatus");
+    try{
+      const response=await fetch("/admin/api/config-check",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
+      const config=await response.json();
+      status.hidden=false;
+      if(!response.ok||!config.ready){
+        status.classList.add("error");
+        status.textContent="Admin setup incomplete: "+(!config.adminPasswordConfigured?"ADMIN_PASSWORD (minimum 16 characters) is missing. ":"")+(!config.adminSessionSecretConfigured?"ADMIN_SESSION_SECRET (minimum 32 characters) is missing. ":"")+"Add both as Cloudflare Worker secrets, then redeploy.";
+      }else{
+        status.classList.remove("error");
+        status.textContent="Admin configuration is ready. Sign in with your dashboard password.";
+      }
+    }catch(error){
+      status.hidden=false;status.classList.add("error");
+      status.textContent="Could not check Worker configuration. Verify that /admin/api/config-check is deployed and reachable.";
+    }
+  })();
   const today = new Date();
   const iso = d => new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
   $("end").value = iso(today);
