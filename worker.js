@@ -30,9 +30,10 @@ function json(data, status = 200, headers = {}) {
 function validEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) return false;
   const validTarget = typeof event.toolId === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(event.toolId);
+  const validPage = typeof event.pagePath === "string" && event.pagePath.length <= 180 && /^\/[a-zA-Z0-9_./-]*$/.test(event.pagePath) && !event.pagePath.includes("..");
   const validTool = typeof event.toolId === "string" && TOOL_IDS.has(event.toolId);
   const isClick = ["page_view","button_click","internal_link_click","external_link_click","download_click"].includes(event.type);
-  return EVENT_TYPES.has(event.type) && (isClick ? validTarget : validTool) && DEVICE_TYPES.has(event.deviceType) && FILE_SIZE_BUCKETS.has(event.fileSizeBucket) && Number.isInteger(event.durationMs) && event.durationMs >= 0 && event.durationMs <= 86400000;
+  return EVENT_TYPES.has(event.type) && (isClick ? validTarget : validTool) && validPage && DEVICE_TYPES.has(event.deviceType) && FILE_SIZE_BUCKETS.has(event.fileSizeBucket) && Number.isInteger(event.durationMs) && event.durationMs >= 0 && event.durationMs <= 86400000;
 }
 function b64url(bytes) { let out=""; for (const b of new Uint8Array(bytes)) out+=String.fromCharCode(b); return btoa(out).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_"); }
 function unb64url(value) { const b=value.replace(/-/g,"+").replace(/_/g,"/"); return Uint8Array.from(atob(b+"=".repeat((4-b.length%4)%4)),c=>c.charCodeAt(0)); }
@@ -78,7 +79,7 @@ async function adminAnalytics(request, env) {
   const db = env.ANALYTICS_DB;
   const range = [start,end];
   try {
-    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets] = await Promise.all([
+    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices] = await Promise.all([
       db.prepare(`SELECT
         COALESCE(SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END),0) AS page_views,
         COALESCE(SUM(CASE WHEN event_type='tool_selected' THEN event_count ELSE 0 END),0) AS tool_selections,
@@ -107,7 +108,9 @@ async function adminAnalytics(request, env) {
         FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='processing_completed'
         GROUP BY file_size_bucket ORDER BY completed DESC`).bind(...range).all(),
       db.prepare(`SELECT event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY event_type ORDER BY clicks DESC`).bind(...range).all(),
-      db.prepare(`SELECT tool_id AS target, event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY tool_id,event_type ORDER BY clicks DESC LIMIT 50`).bind(...range).all()
+      db.prepare(`SELECT page_path, tool_id AS target, event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY page_path,tool_id,event_type ORDER BY clicks DESC LIMIT 200`).bind(...range).all(),
+      db.prepare(`SELECT page_path, SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END) AS views, SUM(CASE WHEN event_type IN ('button_click','internal_link_click','external_link_click','download_click') THEN event_count ELSE 0 END) AS clicks, SUM(CASE WHEN event_type='download_click' THEN event_count ELSE 0 END) AS downloads FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND page_path != '' GROUP BY page_path ORDER BY views DESC, clicks DESC`).bind(...range).all(),
+      db.prepare(`SELECT device_type, SUM(event_count) AS views FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='page_view' GROUP BY device_type ORDER BY views DESC`).bind(...range).all()
     ]);
     const totals = summary || {};
     const completed = Number(totals.processing_completed || 0);
@@ -123,7 +126,7 @@ async function adminAnalytics(request, env) {
           Math.round(completed/(completed+Number(totals.processing_failed||0))*1000)/10 : 0,
         average_duration_ms:completed ? Math.round(Number(totals.duration_ms_total||0)/completed) : 0
       },
-      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[]
+      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], page_devices:pageDevices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[], pages:pages.results||[]
     });
   } catch {
     return json({error:"Unable to read analytics data."},503);
@@ -153,11 +156,11 @@ export default {
       const day = new Date().toISOString().slice(0,10);
       const statements = payload.events.map(event => env.ANALYTICS_DB.prepare(
         `INSERT INTO daily_tool_metrics
-          (day,tool_id,event_type,device_type,file_size_bucket,event_count,duration_ms_total,updated_at)
-         VALUES (?,?,?,?,?,1,?,CURRENT_TIMESTAMP)
-         ON CONFLICT(day,tool_id,event_type,device_type,file_size_bucket)
+          (day,page_path,tool_id,event_type,device_type,file_size_bucket,event_count,duration_ms_total,updated_at)
+         VALUES (?,?,?,?,?,?,1,?,CURRENT_TIMESTAMP)
+         ON CONFLICT(day,page_path,tool_id,event_type,device_type,file_size_bucket)
          DO UPDATE SET event_count=event_count+1,duration_ms_total=duration_ms_total+excluded.duration_ms_total,updated_at=CURRENT_TIMESTAMP`
-      ).bind(day,event.toolId,event.type,event.deviceType,event.fileSizeBucket,event.durationMs));
+      ).bind(day,event.pagePath,event.toolId,event.type,event.deviceType,event.fileSizeBucket,event.durationMs));
       try { await env.ANALYTICS_DB.batch(statements); return json({ok:true,accepted:statements.length}); }
       catch { return json({error:"Analytics write failed"},503); }
     }
