@@ -3,7 +3,7 @@
  * Static assets, opt-in aggregate analytics, and password-protected admin reporting.
  */
 const ALLOWED_ORIGIN = "https://bikasb.com.np";
-const EVENT_TYPES = new Set(["page_view","tool_selected","processing_started","processing_completed","processing_failed"]);
+const EVENT_TYPES = new Set(["page_view","tool_selected","processing_started","processing_completed","processing_failed","button_click","internal_link_click","external_link_click","download_click"]);
 const TOOL_IDS = new Set([
   "site", "merge", "split", "rotate", "delete", "numbers", "images-pdf",
   "append-images", "pdf-images", "pageManager", "reorder", "duplicate",
@@ -29,7 +29,10 @@ function json(data, status = 200, headers = {}) {
 }
 function validEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) return false;
-  return EVENT_TYPES.has(event.type) && typeof event.toolId === "string" && TOOL_IDS.has(event.toolId) && DEVICE_TYPES.has(event.deviceType) && FILE_SIZE_BUCKETS.has(event.fileSizeBucket) && Number.isInteger(event.durationMs) && event.durationMs >= 0 && event.durationMs <= 86400000;
+  const validTarget = typeof event.toolId === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(event.toolId);
+  const validTool = typeof event.toolId === "string" && TOOL_IDS.has(event.toolId);
+  const isClick = ["button_click","internal_link_click","external_link_click","download_click"].includes(event.type);
+  return EVENT_TYPES.has(event.type) && (isClick ? validTarget : validTool) && DEVICE_TYPES.has(event.deviceType) && FILE_SIZE_BUCKETS.has(event.fileSizeBucket) && Number.isInteger(event.durationMs) && event.durationMs >= 0 && event.durationMs <= 86400000;
 }
 function b64url(bytes) { let out=""; for (const b of new Uint8Array(bytes)) out+=String.fromCharCode(b); return btoa(out).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_"); }
 function unb64url(value) { const b=value.replace(/-/g,"+").replace(/_/g,"/"); return Uint8Array.from(atob(b+"=".repeat((4-b.length%4)%4)),c=>c.charCodeAt(0)); }
@@ -75,7 +78,7 @@ async function adminAnalytics(request, env) {
   const db = env.ANALYTICS_DB;
   const range = [start,end];
   try {
-    const [summary,daily,tools,devices,sizes] = await Promise.all([
+    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets] = await Promise.all([
       db.prepare(`SELECT
         COALESCE(SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END),0) AS page_views,
         COALESCE(SUM(CASE WHEN event_type='tool_selected' THEN event_count ELSE 0 END),0) AS tool_selections,
@@ -95,7 +98,7 @@ async function adminAnalytics(request, env) {
         COALESCE(SUM(CASE WHEN event_type='processing_completed' THEN event_count ELSE 0 END),0) AS completed,
         COALESCE(SUM(CASE WHEN event_type='processing_failed' THEN event_count ELSE 0 END),0) AS failed,
         COALESCE(SUM(CASE WHEN event_type='processing_completed' THEN duration_ms_total ELSE 0 END),0) AS duration_ms_total
-        FROM daily_tool_metrics WHERE day BETWEEN ? AND ? GROUP BY tool_id
+        FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('tool_selected','processing_started','processing_completed','processing_failed') GROUP BY tool_id
         ORDER BY completed DESC, selections DESC LIMIT 50`).bind(...range).all(),
       db.prepare(`SELECT device_type, SUM(event_count) AS completed
         FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='processing_completed'
@@ -103,6 +106,8 @@ async function adminAnalytics(request, env) {
       db.prepare(`SELECT file_size_bucket, SUM(event_count) AS completed
         FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='processing_completed'
         GROUP BY file_size_bucket ORDER BY completed DESC`).bind(...range).all()
+      db.prepare(`SELECT event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY event_type ORDER BY clicks DESC`).bind(...range).all(),
+      db.prepare(`SELECT tool_id AS target, event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY tool_id,event_type ORDER BY clicks DESC LIMIT 50`).bind(...range).all()
     ]);
     const totals = summary || {};
     const completed = Number(totals.processing_completed || 0);
@@ -118,7 +123,7 @@ async function adminAnalytics(request, env) {
           Math.round(completed/(completed+Number(totals.processing_failed||0))*1000)/10 : 0,
         average_duration_ms:completed ? Math.round(Number(totals.duration_ms_total||0)/completed) : 0
       },
-      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], file_sizes:sizes.results||[]
+      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[]
     });
   } catch {
     return json({error:"Unable to read analytics data."},503);
@@ -170,6 +175,17 @@ export default {
     if (url.pathname === "/admin/api/logout") return adminLogout(request);
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
     if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
-    return withSecurityHeaders(await env.ASSETS.fetch(request));
+    const assetResponse = await env.ASSETS.fetch(request);
+    if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") &&
+        (assetResponse.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
+      const html = await assetResponse.text();
+      if (html.includes("</body>") && !html.includes("/js/analytics.js")) {
+        const headers = new Headers(assetResponse.headers);
+        headers.delete("content-length"); headers.delete("content-encoding"); headers.delete("etag");
+        const instrumented = html.replace(/<\\/body>/i, "<script src=\"/js/analytics.js\" defer></script></body>");
+        return withSecurityHeaders(new Response(instrumented, {status:assetResponse.status,statusText:assetResponse.statusText,headers}));
+      }
+    }
+    return withSecurityHeaders(assetResponse);
   }
 };
