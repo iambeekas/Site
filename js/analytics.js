@@ -35,14 +35,20 @@
     }).catch(() => {});
     if (queue.length) flushTimer = setTimeout(flush, 1000);
   }
-  function track(type, targetId) {
+  function sizeBucket(files) {
+    if (!files || !files.length) return "unknown";
+    const total = Array.from(files).reduce((sum, file) => sum + (Number(file.size) || 0), 0);
+    if (total < 1024 * 1024) return "lt_1mb";
+    if (total < 5 * 1024 * 1024) return "1_5mb";
+    if (total < 10 * 1024 * 1024) return "5_10mb";
+    return "10_25mb";
+  }
+  function track(type, targetId, files, durationMs) {
     if (choice() !== "yes") return;
     queue.push({
-      type,
-      toolId: token(targetId) || pageKey(),
-      deviceType: deviceType(),
-      fileSizeBucket: "unknown",
-      durationMs: 0
+      type, toolId: token(targetId) || pageKey(), deviceType: deviceType(),
+      fileSizeBucket: sizeBucket(files),
+      durationMs: Math.max(0, Math.min(86400000, Math.round(durationMs || 0)))
     });
     if (queue.length >= 10) flush();
     else if (!flushTimer) flushTimer = setTimeout(flush, 1200);
