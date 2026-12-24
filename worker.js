@@ -191,9 +191,9 @@ export default {
     const assetResponse = await env.ASSETS.fetch(request);
 
     // Do not inject analytics into the tools page.
-    if (url.pathname === "/tools.html") {
-      return withSecurityHeaders(assetResponse);
-    }
+   if (url.pathname === "/tools.html") {
+  return assetResponse;
+}
 
     if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") && url.pathname !== "/tools.html" &&
         (assetResponse.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
