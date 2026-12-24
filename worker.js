@@ -74,6 +74,34 @@ function validDay(value) {
   const date = new Date(value + "T00:00:00Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0,10) === value;
 }
+
+async function sessionAnalytics(request, env) {
+  if (request.method !== "POST") return json({error:"Method not allowed"},405,{Allow:"POST"});
+  if (request.headers.get("Origin") !== ALLOWED_ORIGIN) return json({error:"Forbidden origin"},403);
+  if (!(request.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")) return json({error:"JSON required"},415);
+  let p; try { const raw=await request.text(); if(new TextEncoder().encode(raw).byteLength>2048) return json({error:"Request too large"},413); p=JSON.parse(raw); } catch { return json({error:"Invalid JSON"},400); }
+  const id = v => typeof v==="string" && /^[a-f0-9]{32,64}$/i.test(v);
+  const page = typeof p.page==="string" && p.page.length<=180 && /^\/[a-zA-Z0-9_./-]*$/.test(p.page) && !p.page.includes("..");
+  const sources = new Set(["direct","google","bing","yahoo","facebook","instagram","linkedin","youtube","chatgpt","other"]);
+  if (!p || !["page_view","engagement","heartbeat"].includes(p.type) || !id(p.visitorId) || !id(p.sessionId) || !page || !sources.has(p.source) || !DEVICE_TYPES.has(p.deviceType)) return json({error:"Invalid session event"},400);
+  if (!env.ANALYTICS_DB) return json({error:"Analytics storage is not configured"},503);
+  const now=Math.floor(Date.now()/1000), day=new Date().toISOString().slice(0,10);
+  const digest=async value=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");};
+  try {
+    const [sid,vid]=await Promise.all([digest(p.sessionId),digest(p.visitorId)]);
+    await env.ANALYTICS_DB.prepare("DELETE FROM analytics_sessions WHERE last_seen < ?").bind(now-35*86400).run();
+    await env.ANALYTICS_DB.prepare(`INSERT INTO analytics_sessions
+      (session_hash,visitor_hash,day,started_at,last_seen,page_views,engaged,source,device_type,landing_page)
+      VALUES (?,?,?,?,?,?,?, ?,?,?)
+      ON CONFLICT(session_hash) DO UPDATE SET
+        last_seen=MAX(last_seen,excluded.last_seen),
+        page_views=page_views+excluded.page_views,
+        engaged=MAX(engaged,excluded.engaged)`)
+      .bind(sid,vid,day,now,now,p.type==="page_view"?1:0,p.type==="engagement"?1:0,p.source,p.deviceType,p.page).run();
+    return json({ok:true});
+  } catch { return json({error:"Session analytics write failed"},503); }
+}
+
 async function adminAnalytics(request, env) {
   if (request.method !== "GET") return json({error:"Method not allowed"},405);
   if (!env.ANALYTICS_DB) return json({error:"Analytics database is not configured"},503);
@@ -89,7 +117,7 @@ async function adminAnalytics(request, env) {
   const db = env.ANALYTICS_DB;
   const range = [start,end];
   try {
-    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices] = await Promise.all([
+    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices,sessionRows,sourceRows,landingRows] = await Promise.all([
       db.prepare(`SELECT
         COALESCE(SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END),0) AS page_views,
         COALESCE(SUM(CASE WHEN event_type='tool_selected' THEN event_count ELSE 0 END),0) AS tool_selections,
@@ -136,7 +164,7 @@ async function adminAnalytics(request, env) {
           Math.round(completed/(completed+Number(totals.processing_failed||0))*1000)/10 : 0,
         average_duration_ms:completed ? Math.round(Number(totals.duration_ms_total||0)/completed) : 0
       },
-      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], page_devices:pageDevices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[], pages:pages.results||[]
+      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], page_devices:pageDevices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[], pages:pages.results||[], sessions:{sessions:Number((sessionRows||{}).sessions||0),unique_visitors:Number((sessionRows||{}).unique_visitors||0),bounced:Number((sessionRows||{}).bounced||0),engaged_sessions:Number((sessionRows||{}).engaged_sessions||0),bounce_rate:Number((sessionRows||{}).sessions||0)?Math.round(Number(sessionRows.bounced||0)/Number(sessionRows.sessions||0)*1000)/10:0,avg_duration_seconds:Math.round(Number((sessionRows||{}).avg_duration_seconds||0)),session_page_views:Number((sessionRows||{}).session_page_views||0)}, sources:sourceRows.results||[], landing_pages:landingRows.results||[]
     });
   } catch {
     return json({error:"Unable to read analytics data."},503);
@@ -148,7 +176,7 @@ export default {
     if (url.pathname === "/post.html" && url.searchParams.get("id") === "55bf63glfw3loksBmWcOps") {
       return withSecurityHeaders(Response.redirect("https://bikasb.com.np/blog.html",301));
     }
-    if (url.pathname === "/api/analytics") {
+    if (url.pathname === "/api/analytics/session") return sessionAnalytics(request,env);\n    if (url.pathname === "/api/analytics") {
       if (request.method !== "POST") return json({error:"Method not allowed"},405);
       if (request.headers.get("Origin") !== ALLOWED_ORIGIN) return json({error:"Forbidden origin"},403);
       if (!(request.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")) return json({error:"JSON required"},415);
