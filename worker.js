@@ -179,7 +179,7 @@ export default {
     if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") &&
         (assetResponse.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
       const html = await assetResponse.text();
-      if (html.includes("</body>") && !html.includes("/js/analytics.js")) {
+      if (html.includes("</body>") && !html.includes("analytics.js")) {
         const headers = new Headers(assetResponse.headers);
         headers.delete("content-length"); headers.delete("content-encoding"); headers.delete("etag");
         const instrumented = html.replace(/<\/body>/i, "<script src=\"/js/analytics.js\" defer></script></body>");
