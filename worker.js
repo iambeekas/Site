@@ -81,7 +81,7 @@ async function sessionAnalytics(request, env) {
   if (!(request.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")) return json({error:"JSON required"},415);
   let p; try { const raw=await request.text(); if(new TextEncoder().encode(raw).byteLength>2048) return json({error:"Request too large"},413); p=JSON.parse(raw); } catch { return json({error:"Invalid JSON"},400); }
   const id = v => typeof v==="string" && /^[a-f0-9]{32,64}$/i.test(v);
-  const page = typeof p.page==="string" && p.page.length<=180 && /^\/[a-zA-Z0-9_./-]*$/.test(p.page) && !p.page.includes("..");
+  const page = !!p && typeof p.page==="string" && p.page.length<=180 && /^\/[a-zA-Z0-9_./-]*$/.test(p.page) && !p.page.includes("..");
   const sources = new Set(["direct","google","bing","yahoo","facebook","instagram","linkedin","youtube","chatgpt","other"]);
   if (!p || !["page_view","engagement","heartbeat"].includes(p.type) || !id(p.visitorId) || !id(p.sessionId) || !page || !sources.has(p.source) || !DEVICE_TYPES.has(p.deviceType)) return json({error:"Invalid session event"},400);
   if (!env.ANALYTICS_DB) return json({error:"Analytics storage is not configured"},503);
