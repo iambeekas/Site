@@ -121,7 +121,7 @@
     try { localStorage.setItem(CONSENT_KEY, value); } catch (_) {}
     renderConsent();
     if (value === "yes") { trackPageViewWhenReady(); startSessionMeasurement(); }
-    else { queue = []; try { localStorage.removeItem(VISITOR_KEY); sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVITY_KEY); } catch (_) {} }
+    else { queue = []; try { localStorage.removeItem(VISITOR_KEY); localStorage.removeItem(VISITOR_TIME_KEY); sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVITY_KEY); } catch (_) {} }
   }
 
   document.addEventListener("click", event => {
@@ -163,6 +163,7 @@
   });
 
   const VISITOR_KEY = "bikasb-analytics-visitor-v2";
+  const VISITOR_TIME_KEY = "bikasb-analytics-visitor-time-v2";
   const SESSION_KEY = "bikasb-analytics-session-v2";
   const ACTIVITY_KEY = "bikasb-analytics-activity-v2";
   const SESSION_TIMEOUT = 30 * 60 * 1000;
@@ -192,8 +193,9 @@
   function sessionIdentity() {
     try {
       let visitor = localStorage.getItem(VISITOR_KEY);
-      if (!/^[a-f0-9]{32}$/i.test(visitor || "")) {
-        visitor = randomId(); localStorage.setItem(VISITOR_KEY,visitor);
+      const visitorTime = Number(localStorage.getItem(VISITOR_TIME_KEY) || 0);
+      if (!/^[a-f0-9]{32}$/i.test(visitor || "") || !visitorTime || Date.now()-visitorTime>90*86400000) {
+        visitor = randomId(); localStorage.setItem(VISITOR_KEY,visitor); localStorage.setItem(VISITOR_TIME_KEY,String(Date.now()));
       }
       let session = sessionStorage.getItem(SESSION_KEY);
       const last = Number(sessionStorage.getItem(ACTIVITY_KEY) || 0);
