@@ -117,7 +117,7 @@ async function adminAnalytics(request, env) {
   const db = env.ANALYTICS_DB;
   const range = [start,end];
   try {
-    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices,sessionRows,sourceRows,landingRows] = await Promise.all([
+    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices,sessionRows,sourceRows,landingRows,returningRows] = await Promise.all([
       db.prepare(`SELECT
         COALESCE(SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END),0) AS page_views,
         COALESCE(SUM(CASE WHEN event_type='tool_selected' THEN event_count ELSE 0 END),0) AS tool_selections,
@@ -156,7 +156,8 @@ async function adminAnalytics(request, env) {
         SUM(page_views) AS session_page_views
         FROM analytics_sessions WHERE day BETWEEN ? AND ?`).bind(...range).first(),
       db.prepare(`SELECT source,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY source ORDER BY sessions DESC`).bind(...range).all(),
-      db.prepare(`SELECT landing_page,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY landing_page ORDER BY sessions DESC LIMIT 30`).bind(...range).all()
+      db.prepare(`SELECT landing_page,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY landing_page ORDER BY sessions DESC LIMIT 30`).bind(...range).all(),
+      db.prepare(`SELECT COUNT(*) AS returning_visitors FROM (SELECT visitor_hash FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY visitor_hash HAVING COUNT(*) > 1)`).bind(...range).first()
     ]);
     const totals = summary || {};
     const completed = Number(totals.processing_completed || 0);
@@ -172,7 +173,7 @@ async function adminAnalytics(request, env) {
           Math.round(completed/(completed+Number(totals.processing_failed||0))*1000)/10 : 0,
         average_duration_ms:completed ? Math.round(Number(totals.duration_ms_total||0)/completed) : 0
       },
-      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], page_devices:pageDevices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[], pages:pages.results||[], sessions:{sessions:Number((sessionRows||{}).sessions||0),unique_visitors:Number((sessionRows||{}).unique_visitors||0),bounced:Number((sessionRows||{}).bounced||0),engaged_sessions:Number((sessionRows||{}).engaged_sessions||0),bounce_rate:Number((sessionRows||{}).sessions||0)?Math.round(Number(sessionRows.bounced||0)/Number(sessionRows.sessions||0)*1000)/10:0,avg_duration_seconds:Math.round(Number((sessionRows||{}).avg_duration_seconds||0)),session_page_views:Number((sessionRows||{}).session_page_views||0)}, sources:sourceRows.results||[], landing_pages:landingRows.results||[]
+      daily:daily.results||[], tools:tools.results||[], devices:devices.results||[], page_devices:pageDevices.results||[], file_sizes:sizes.results||[], click_summary:clickSummary.results||[], click_targets:clickTargets.results||[], pages:pages.results||[], sessions:{sessions:Number((sessionRows||{}).sessions||0),unique_visitors:Number((sessionRows||{}).unique_visitors||0),returning_visitors:Number((returningRows||{}).returning_visitors||0),bounced:Number((sessionRows||{}).bounced||0),engaged_sessions:Number((sessionRows||{}).engaged_sessions||0),bounce_rate:Number((sessionRows||{}).sessions||0)?Math.round(Number(sessionRows.bounced||0)/Number(sessionRows.sessions||0)*1000)/10:0,avg_duration_seconds:Math.round(Number((sessionRows||{}).avg_duration_seconds||0)),session_page_views:Number((sessionRows||{}).session_page_views||0)}, sources:sourceRows.results||[], landing_pages:landingRows.results||[]
     });
   } catch {
     return json({error:"Unable to read analytics data."},503);
