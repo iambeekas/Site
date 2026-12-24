@@ -15,6 +15,15 @@
     const last = location.pathname.split("/").filter(Boolean).pop() || "home";
     return token(last.replace(/\.html?$/i, "")) || "home";
   }
+  function pagePath() {
+    let path = location.pathname.replace(/\/{2,}/g, "/");
+    if (/\/post(?:\.html?)?$/i.test(path)) {
+      const heading = document.querySelector("h1");
+      const title = token(heading && heading.textContent);
+      if (title) path = "/blog/" + title;
+    }
+    return path.length > 180 ? path.slice(0, 180) : path;
+  }
   function deviceType() {
     const width = window.innerWidth || 0;
     if (width < 600) return "mobile";
@@ -46,7 +55,7 @@
   function track(type, targetId, files, durationMs) {
     if (choice() !== "yes") return;
     queue.push({
-      type, toolId: token(targetId) || pageKey(), deviceType: deviceType(),
+      type, toolId: token(targetId) || pageKey(), pagePath: pagePath(), deviceType: deviceType(),
       fileSizeBucket: sizeBucket(files),
       durationMs: Math.max(0, Math.min(86400000, Math.round(durationMs || 0)))
     });
@@ -117,7 +126,7 @@
       if (!target && parsed) target = parsed.pathname;
     }
     if (!target) target = element.tagName.toLowerCase();
-    track(type, page + "_" + target);
+    track(type, target);
   });
 
   document.addEventListener("click", event => {
