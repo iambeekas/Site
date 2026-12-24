@@ -188,6 +188,12 @@ export default {
     if (url.pathname === "/admin/api/logout") return adminLogout(request);
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
     if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
+    if (url.pathname === "/tools.html") {
+      return new Response("Tools route reached successfully. The Worker is running.", {
+        headers: { "content-type": "text/plain; charset=utf-8" }
+      });
+    }
+
     const assetResponse = await env.ASSETS.fetch(request);
 
     // Do not inject analytics into the tools page.
