@@ -189,26 +189,26 @@ export default {
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
     if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
     if (url.pathname === "/tools.html") {
-      try {
-        const response = await env.ASSETS.fetch(request);
-        return new Response(JSON.stringify({
-          assetFetch: "completed",
-          status: response.status,
-          contentType: response.headers.get("content-type"),
-          contentLength: response.headers.get("content-length"),
-          location: response.headers.get("location"),
-          responseUrl: response.url,
-          statusText: response.statusText
-        }, null, 2), {
-          status: 200,
-          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
-        });
-      } catch (error) {
-        return new Response("ASSET FETCH ERROR:\\n" + String(error && (error.stack || error)), {
-          status: 500,
-          headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
-        });
-      }
+      const extensionlessUrl = new URL(request.url);
+      extensionlessUrl.pathname = "/tools";
+      const [htmlResponse, extensionlessResponse] = await Promise.all([
+        env.ASSETS.fetch(request),
+        env.ASSETS.fetch(new Request(extensionlessUrl.toString(), request))
+      ]);
+      const details = response => ({
+        status: response.status,
+        statusText: response.statusText,
+        contentType: response.headers.get("content-type"),
+        location: response.headers.get("location"),
+        responseUrl: response.url
+      });
+      return new Response(JSON.stringify({
+        toolsHtml: details(htmlResponse),
+        extensionlessTools: details(extensionlessResponse)
+      }, null, 2), {
+        status: 200,
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+      });
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
