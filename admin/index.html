@@ -74,7 +74,15 @@
     <article class="panel"><h2>Completed processing by file-size category</h2><div id="sizes" class="bars"><p class="empty">Waiting for data…</p></div></article>
   </section>
   <section class="panel" style="margin-top:16px">
-    <h2>Most-clicked elements</h2>
+    <h2>Page-by-page report</h2>
+    <label style="max-width:520px;margin:8px 0 14px">Select a page <select id="pageSelect"><option value="">All pages</option></select></label>
+    <div class="metrics" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px">
+      <article class="metric"><span class="label">Page views</span><strong id="selectedPageViews">—</strong></article>
+      <article class="metric"><span class="label">Page clicks</span><strong id="selectedPageClicks">—</strong></article>
+      <article class="metric"><span class="label">Downloads</span><strong id="selectedPageDownloads">—</strong></article>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Page path</th><th class="num">Views</th><th class="num">Clicks</th><th class="num">Downloads</th></tr></thead><tbody id="pages"></tbody></table></div>
+    <h2 style="margin-top:20px">Most-clicked elements</h2>
     <div class="table-wrap"><table><thead><tr><th>Page / element</th><th>Interaction</th><th class="num">Clicks</th></tr></thead><tbody id="clickTargets"><tr><td colspan="3" class="empty">Waiting for data…</td></tr></tbody></table></div>
   </section>
   <p class="foot">*Completion rate = completed ÷ (completed + failed). Metrics are aggregated by day; only visitors who consented to optional analytics are represented. No individual visitor records are available in this dashboard.</p>
@@ -137,16 +145,12 @@
     $("totalClicks").textContent=number(totalClicks); $("buttonClicks").textContent=number(clickCounts.button_click || 0);
     $("internalClicks").textContent=number(clickCounts.internal_link_click || 0); $("externalClicks").textContent=number(clickCounts.external_link_click || 0);
     $("downloadClicks").textContent=number(clickCounts.download_click || 0);
-    const clickBody=$("clickTargets"); clickBody.replaceChildren();
-    if(!(data.click_targets || []).length){clickBody.innerHTML="<tr><td colspan=\"3\" class=\"empty\">No click activity for this period.</td></tr>"}
-    (data.click_targets || []).forEach(row=>{
-      const tr=document.createElement("tr");
-      const typeLabels={button_click:"Button",internal_link_click:"Internal link",external_link_click:"External link",download_click:"Download"};
-      [row.target.replace(/_/g," / "),typeLabels[row.event_type]||row.event_type,number(row.clicks)].forEach((value,index)=>{
-        const td=document.createElement("td"); td.textContent=value; if(index===2)td.className="num"; tr.append(td);
-      });
-      clickBody.append(tr);
-    });
+    const pageSelect=$("pageSelect"),previous=pageSelect.value;
+    pageSelect.replaceChildren(new Option("All pages",""));
+    (data.pages||[]).forEach(p=>pageSelect.add(new Option(p.page_path,p.page_path)));
+    if((data.pages||[]).some(p=>p.page_path===previous))pageSelect.value=previous;
+    renderPageDetails(data,pageSelect.value);
+    renderClickTargets(data,pageSelect.value);
     const days=data.daily.slice(-30);
     bars("daily",days,"page_views",r=>r.day);
     bars("devices",data.devices,"completed",r=>r.device_type);
@@ -159,6 +163,21 @@
       body.append(tr);
     });
     $("export").disabled=false;
+  }
+  function renderPageDetails(data,selected){
+    const rows=data.pages||[],chosen=rows.find(r=>r.page_path===selected);
+    $("selectedPageViews").textContent=number(chosen?chosen.views:rows.reduce((n,r)=>n+Number(r.views||0),0));
+    $("selectedPageClicks").textContent=number(chosen?chosen.clicks:rows.reduce((n,r)=>n+Number(r.clicks||0),0));
+    $("selectedPageDownloads").textContent=number(chosen?chosen.downloads:rows.reduce((n,r)=>n+Number(r.downloads||0),0));
+    const body=$("pages");body.replaceChildren();const shown=selected?rows.filter(r=>r.page_path===selected):rows;
+    if(!shown.length){body.innerHTML='<tr><td colspan="4" class="empty">No page activity for this period.</td></tr>';return}
+    shown.forEach(r=>{const tr=document.createElement("tr");[r.page_path,number(r.views),number(r.clicks),number(r.downloads)].forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i)td.className="num";tr.append(td)});body.append(tr)});
+  }
+  function renderClickTargets(data,selected){
+    const body=$("clickTargets");body.replaceChildren();const rows=(data.click_targets||[]).filter(r=>!selected||r.page_path===selected);
+    if(!rows.length){body.innerHTML='<tr><td colspan="3" class="empty">No click activity for this page.</td></tr>';return}
+    const names={button_click:"Button",internal_link_click:"Internal link",external_link_click:"External link",download_click:"Download"};
+    rows.forEach(r=>{const tr=document.createElement("tr");[r.page_path+" · "+r.target.replace(/_/g," / "),names[r.event_type]||r.event_type,number(r.clicks)].forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===2)td.className="num";tr.append(td)});body.append(tr)});
   }
   async function load(){
     const start=$("start").value,end=$("end").value;
@@ -196,6 +215,7 @@
   });
   $("logout").addEventListener("click",async()=>{await fetch("/admin/api/logout",{method:"POST",credentials:"same-origin"}).catch(()=>{});latest=null;dashboard.hidden=true;loginPanel.hidden=false;setStatus("Signed out.");});
   $("filters").addEventListener("submit",event=>{event.preventDefault();load()});
+  $("pageSelect").addEventListener("change",()=>{if(latest){renderPageDetails(latest,$("pageSelect").value);renderClickTargets(latest,$("pageSelect").value)}});
   (async()=>{try{const response=await fetch("/admin/api/analytics?start="+encodeURIComponent($("start").value)+"&end="+encodeURIComponent($("end").value),{credentials:"same-origin",cache:"no-store"});if(response.ok){latest=await response.json();render(latest);setStatus("Analytics loaded. Data is aggregated and contains no individual visitor profiles.");showDashboard();}}catch(e){setStatus(e.message,true)}})();
 })();
 </script>
