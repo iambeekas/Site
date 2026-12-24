@@ -31,7 +31,7 @@ function validEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) return false;
   const validTarget = typeof event.toolId === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(event.toolId);
   const validTool = typeof event.toolId === "string" && TOOL_IDS.has(event.toolId);
-  const isClick = ["button_click","internal_link_click","external_link_click","download_click"].includes(event.type);
+  const isClick = ["page_view","button_click","internal_link_click","external_link_click","download_click"].includes(event.type);
   return EVENT_TYPES.has(event.type) && (isClick ? validTarget : validTool) && DEVICE_TYPES.has(event.deviceType) && FILE_SIZE_BUCKETS.has(event.fileSizeBucket) && Number.isInteger(event.durationMs) && event.durationMs >= 0 && event.durationMs <= 86400000;
 }
 function b64url(bytes) { let out=""; for (const b of new Uint8Array(bytes)) out+=String.fromCharCode(b); return btoa(out).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_"); }
