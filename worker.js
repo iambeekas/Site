@@ -20,9 +20,19 @@ const SECURITY_HEADERS = {
   "permissions-policy": "camera=(), microphone=(), geolocation=()"
 };
 function withSecurityHeaders(response) {
+  // A 304 response has no body and cannot be reconstructed using new Response().
+  if (response.status === 304) return response;
+
   const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
-  return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 }
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {status,headers:{...SECURITY_HEADERS,"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
