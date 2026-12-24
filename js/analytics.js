@@ -85,6 +85,9 @@
   function renderConsent() {
     const panel = createConsentPanel();
     panel.hidden = choice() === "yes" || choice() === "no";
+    panel.style.display = panel.hidden ? "none" : "flex";
+    const status = document.getElementById("analytics-consent-status");
+    if (status) status.textContent = choice() === "yes" ? "Optional analytics enabled." : choice() === "no" ? "Optional analytics disabled." : "No choice saved.";
   }
   function setChoice(value) {
     try { localStorage.setItem(CONSENT_KEY, value); } catch (_) {}
@@ -122,6 +125,13 @@
       ? event.target.closest("#analytics-accept,#analytics-reject")
       : null;
     if (button) setChoice(button.id === "analytics-accept" ? "yes" : "no");
+  });
+  const settingsButton = document.getElementById("analytics-settings");
+  settingsButton?.addEventListener("click", () => {
+    const panel = createConsentPanel();
+    panel.hidden = false;
+    panel.style.display = "flex";
+    panel.scrollIntoView({ behavior: "smooth", block: "center" });
   });
   window.addEventListener("pagehide", flush);
   if (document.readyState === "loading") {
