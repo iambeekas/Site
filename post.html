@@ -482,7 +482,7 @@
         var pre = document.createElement('pre');
         var code = document.createElement('code');
         code.className = 'language-javascript';
-        var source = collected.join('\n').replace(/^javascript\\s*/i, '').trim();
+        var source = collected.join('\n').replace(/^javascript\s*/i, '').trim();
         if (window.js_beautify) {
           source = window.js_beautify(source, { indent_size: 2, preserve_newlines: true, max_preserve_newlines: 2 });
         }
