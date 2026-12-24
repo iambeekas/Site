@@ -116,7 +116,7 @@ async function adminAnalytics(request, env) {
   const db = env.ANALYTICS_DB;
   const range = [start,end];
   try {
-    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices,sessionRows,sourceRows,landingRows,returningRows] = await Promise.all([
+    const [summary,daily,tools,devices,sizes,clickSummary,clickTargets,pages,pageDevices] = await Promise.all([
       db.prepare(`SELECT
         COALESCE(SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END),0) AS page_views,
         COALESCE(SUM(CASE WHEN event_type='tool_selected' THEN event_count ELSE 0 END),0) AS tool_selections,
@@ -147,17 +147,22 @@ async function adminAnalytics(request, env) {
       db.prepare(`SELECT event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY event_type ORDER BY clicks DESC`).bind(...range).all(),
       db.prepare(`SELECT page_path, tool_id AS target, event_type, SUM(event_count) AS clicks FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type IN ('button_click','internal_link_click','external_link_click','download_click') GROUP BY page_path,tool_id,event_type ORDER BY clicks DESC LIMIT 200`).bind(...range).all(),
       db.prepare(`SELECT page_path, SUM(CASE WHEN event_type='page_view' THEN event_count ELSE 0 END) AS views, SUM(CASE WHEN event_type IN ('button_click','internal_link_click','external_link_click','download_click') THEN event_count ELSE 0 END) AS clicks, SUM(CASE WHEN event_type='download_click' THEN event_count ELSE 0 END) AS downloads FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND page_path != '' GROUP BY page_path ORDER BY views DESC, clicks DESC`).bind(...range).all(),
-      db.prepare(`SELECT device_type, SUM(event_count) AS views FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='page_view' GROUP BY device_type ORDER BY views DESC`).bind(...range).all(),
-      db.prepare(`SELECT COUNT(*) AS sessions, COUNT(DISTINCT visitor_hash) AS unique_visitors,
-        SUM(CASE WHEN page_views<=1 AND engaged=0 THEN 1 ELSE 0 END) AS bounced,
-        SUM(CASE WHEN page_views>1 OR engaged=1 THEN 1 ELSE 0 END) AS engaged_sessions,
-        AVG(MIN(1800,MAX(0,last_seen-started_at))) AS avg_duration_seconds,
-        SUM(page_views) AS session_page_views
-        FROM analytics_sessions WHERE day BETWEEN ? AND ?`).bind(...range).first(),
-      db.prepare(`SELECT source,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY source ORDER BY sessions DESC`).bind(...range).all(),
-      db.prepare(`SELECT landing_page,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY landing_page ORDER BY sessions DESC LIMIT 30`).bind(...range).all(),
-      db.prepare(`SELECT COUNT(*) AS returning_visitors FROM (SELECT visitor_hash FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY visitor_hash HAVING COUNT(*) > 1)`).bind(...range).first()
+      db.prepare(`SELECT device_type, SUM(event_count) AS views FROM daily_tool_metrics WHERE day BETWEEN ? AND ? AND event_type='page_view' GROUP BY device_type ORDER BY views DESC`).bind(...range).all()
     ]);
+    let sessionRows={},sourceRows={results:[]},landingRows={results:[]},returningRows={};
+    try {
+      [sessionRows,sourceRows,landingRows,returningRows] = await Promise.all([
+        db.prepare(`SELECT COUNT(*) AS sessions, COUNT(DISTINCT visitor_hash) AS unique_visitors,
+          SUM(CASE WHEN page_views<=1 AND engaged=0 THEN 1 ELSE 0 END) AS bounced,
+          SUM(CASE WHEN page_views>1 OR engaged=1 THEN 1 ELSE 0 END) AS engaged_sessions,
+          AVG(MIN(1800,MAX(0,last_seen-started_at))) AS avg_duration_seconds,
+          SUM(page_views) AS session_page_views
+          FROM analytics_sessions WHERE day BETWEEN ? AND ?`).bind(...range).first(),
+        db.prepare(`SELECT source,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY source ORDER BY sessions DESC`).bind(...range).all(),
+        db.prepare(`SELECT landing_page,COUNT(*) AS sessions FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY landing_page ORDER BY sessions DESC LIMIT 30`).bind(...range).all(),
+        db.prepare(`SELECT COUNT(*) AS returning_visitors FROM (SELECT visitor_hash FROM analytics_sessions WHERE day BETWEEN ? AND ? GROUP BY visitor_hash HAVING COUNT(*) > 1)`).bind(...range).first()
+      ]);
+    } catch { /* Keep legacy aggregate reporting available until migration 0003 is applied. */ }
     const totals = summary || {};
     const completed = Number(totals.processing_completed || 0);
     return json({
