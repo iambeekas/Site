@@ -16,3 +16,6 @@ binding = "ANALYTICS_DB"
 database_name = "bikasb-analytics"
 database_id = "2c4deb4d-43fe-40a0-8a0b-7625e16ace3b"
 migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 3 * * *"]
