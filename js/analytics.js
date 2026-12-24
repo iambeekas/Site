@@ -1,44 +1,25 @@
-/* BikasB optional, first-party aggregate analytics. No cookies or visitor IDs. */
+/* Optional first-party analytics for bikasb.com.np. No visitor IDs or query strings. */
 (() => {
   "use strict";
   const CONSENT_KEY = "bikasb-analytics-consent";
-  const panel = document.getElementById("analytics-consent");
-  const accept = document.getElementById("analytics-accept");
-  const reject = document.getElementById("analytics-reject");
-  const settings = document.getElementById("analytics-settings");
-  const status = document.getElementById("analytics-consent-status");
   let queue = [];
   let flushTimer = null;
 
   function choice() {
     try { return localStorage.getItem(CONSENT_KEY); } catch (_) { return "no"; }
   }
-  function setChoice(value) {
-    try { localStorage.setItem(CONSENT_KEY, value); } catch (_) {}
-    render();
-    if (value === "yes") track("page_view", "site");
-    else queue = [];
+  function token(value) {
+    return String(value || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
   }
-  function render() {
-    const selected = choice();
-    if (panel) panel.hidden = selected === "yes" || selected === "no";
-    if (status) status.textContent = selected === "yes"
-      ? "Optional analytics enabled."
-      : selected === "no" ? "Optional analytics disabled." : "No choice saved.";
+  function pageKey() {
+    const last = location.pathname.split("/").filter(Boolean).pop() || "home";
+    return token(last.replace(/\.html?$/i, "")) || "home";
   }
   function deviceType() {
     const width = window.innerWidth || 0;
     if (width < 600) return "mobile";
     if (width < 1024) return "tablet";
     return "desktop";
-  }
-  function sizeBucket(files) {
-    if (!files || !files.length) return "unknown";
-    const total = Array.from(files).reduce((sum, file) => sum + (Number(file.size) || 0), 0);
-    if (total < 1024 * 1024) return "lt_1mb";
-    if (total < 5 * 1024 * 1024) return "1_5mb";
-    if (total < 10 * 1024 * 1024) return "5_10mb";
-    return "10_25mb";
   }
   function flush() {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
@@ -54,30 +35,94 @@
     }).catch(() => {});
     if (queue.length) flushTimer = setTimeout(flush, 1000);
   }
-  function track(type, toolId, files, durationMs) {
+  function track(type, targetId) {
     if (choice() !== "yes") return;
     queue.push({
       type,
-      toolId: toolId || "merge",
+      toolId: token(targetId) || pageKey(),
       deviceType: deviceType(),
-      fileSizeBucket: sizeBucket(files),
-      durationMs: Math.max(0, Math.min(86400000, Math.round(durationMs || 0)))
+      fileSizeBucket: "unknown",
+      durationMs: 0
     });
     if (queue.length >= 10) flush();
-    else if (!flushTimer) flushTimer = setTimeout(flush, 1800);
+    else if (!flushTimer) flushTimer = setTimeout(flush, 1200);
+  }
+  function createConsentPanel() {
+    let panel = document.getElementById("analytics-consent");
+    if (panel) return panel;
+    panel = document.createElement("aside");
+    panel.id = "analytics-consent";
+    panel.setAttribute("aria-label", "Analytics preferences");
+    panel.style.cssText = "position:fixed;z-index:99999;left:16px;right:16px;bottom:16px;max-width:760px;margin:auto;padding:16px 18px;background:#171b24;color:#fff;border:1px solid #424b5b;border-radius:12px;box-shadow:0 8px 32px #0005;font:14px/1.5 system-ui,sans-serif;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+    const copy = document.createElement("div");
+    const heading = document.createElement("strong");
+    heading.textContent = "Help improve Business Bikas Solution";
+    const desc = document.createElement("p");
+    desc.textContent = "Allow anonymous, aggregated analytics to measure page visits and clicks. No names, form contents, or personal visitor profiles are collected.";
+    desc.style.cssText = "margin:4px 0 0;color:#d1d5db;max-width:490px";
+    copy.append(heading, desc);
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+    function makeButton(id, label, primary) {
+      const button = document.createElement("button");
+      button.id = id;
+      button.type = "button";
+      button.textContent = label;
+      button.style.cssText = "border:1px solid " + (primary ? "#e4002b" : "#9ca3af") + ";border-radius:7px;padding:8px 12px;background:" + (primary ? "#e4002b" : "transparent") + ";color:#fff;font:600 13px system-ui;cursor:pointer";
+      return button;
+    }
+    actions.append(makeButton("analytics-reject", "Decline", false), makeButton("analytics-accept", "Allow analytics", true));
+    panel.append(copy, actions);
+    document.body.append(panel);
+    return panel;
+  }
+  function renderConsent() {
+    const panel = createConsentPanel();
+    panel.hidden = choice() === "yes" || choice() === "no";
+  }
+  function setChoice(value) {
+    try { localStorage.setItem(CONSENT_KEY, value); } catch (_) {}
+    renderConsent();
+    if (value === "yes") track("page_view", pageKey());
+    else queue = [];
   }
 
-  accept?.addEventListener("click", () => setChoice("yes"));
-  reject?.addEventListener("click", () => setChoice("no"));
-  settings?.addEventListener("click", () => {
-    if (panel) {
-      panel.hidden = false;
-      panel.scrollIntoView({ behavior: "smooth", block: "center" });
+  document.addEventListener("click", event => {
+    if (choice() !== "yes") return;
+    const element = event.target && event.target.closest
+      ? event.target.closest("a,button,[role='button'],input[type='button'],input[type='submit']")
+      : null;
+    if (!element || element.closest("#analytics-consent")) return;
+    const page = pageKey();
+    const href = element.tagName === "A" ? element.getAttribute("href") || "" : "";
+    let type = "button_click";
+    let target = element.getAttribute("data-analytics-id") || element.id || "";
+    if (href) {
+      let parsed;
+      try { parsed = new URL(href, location.href); } catch (_) {}
+      const path = parsed ? parsed.pathname : href;
+      const isDownload = element.hasAttribute("download") || /\.(pdf|csv|xlsx?|docx?|pptx?|zip|png|jpe?g)$/i.test(path);
+      if (isDownload) type = "download_click";
+      else if (parsed && parsed.origin !== location.origin) type = "external_link_click";
+      else type = "internal_link_click";
+      if (!target && parsed) target = parsed.pathname;
     }
+    if (!target) target = element.tagName.toLowerCase();
+    track(type, page + "_" + target);
+  });
+
+  document.addEventListener("click", event => {
+    const button = event.target && event.target.closest
+      ? event.target.closest("#analytics-accept,#analytics-reject")
+      : null;
+    if (button) setChoice(button.id === "analytics-accept" ? "yes" : "no");
   });
   window.addEventListener("pagehide", flush);
-  render();
-  if (choice() === "yes") track("page_view", "site");
-
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", renderConsent, { once: true });
+  } else {
+    renderConsent();
+  }
+  if (choice() === "yes") track("page_view", pageKey());
   window.BikasBAnalytics = { track };
 })();
