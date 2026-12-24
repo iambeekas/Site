@@ -188,8 +188,14 @@ export default {
     if (url.pathname === "/admin/api/logout") return adminLogout(request);
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
     if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
-    if (url.pathname === "/tools.html") return assetResponse;
-   if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") && url.pathname !== "/tools.html" &&
+    const assetResponse = await env.ASSETS.fetch(request);
+
+    // Do not inject analytics into the tools page.
+    if (url.pathname === "/tools.html") {
+      return withSecurityHeaders(assetResponse);
+    }
+
+    if (url.hostname === "bikasb.com.np" && !url.pathname.startsWith("/admin") && url.pathname !== "/tools.html" &&
         (assetResponse.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
       const html = await assetResponse.text();
       if (html.includes("</body>") && !html.includes("analytics.js")) {
