@@ -251,6 +251,16 @@
 
 
 
+    /* Prism syntax colour overrides */
+    .post-code-panel pre[class*="language-"] { background:#111827!important;text-shadow:none!important; }
+    .post-code-panel code[class*="language-"] { color:#e5e7eb!important;text-shadow:none!important; }
+    .post-code-panel .token.comment,.post-code-panel .token.prolog { color:#8b949e; }
+    .post-code-panel .token.keyword,.post-code-panel .token.operator { color:#ff7b9c; }
+    .post-code-panel .token.function { color:#79c0ff; }
+    .post-code-panel .token.string,.post-code-panel .token.char { color:#a5d66f; }
+    .post-code-panel .token.number,.post-code-panel .token.boolean { color:#d2a8ff; }
+    .post-code-panel .token.punctuation { color:#c9d1d9; }
+
     /* Copyable JavaScript/code panels */
     .post-code-panel {
       margin:1.6rem 0 2rem;border:1px solid var(--border-tint);
@@ -398,6 +408,7 @@
 </style>
   <link rel="stylesheet" href="/site-search.css">
   <link rel="stylesheet" href="/shared-navigation.css?v=20261123">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
 </head>
 <body>
   <div class="reading-track" aria-hidden="true"><span id="reading-progress"></span></div>
@@ -467,12 +478,14 @@
         copy.textContent = 'Copy code';
         var pre = document.createElement('pre');
         var code = document.createElement('code');
+        code.className = 'language-javascript';
         code.textContent = collected.join('\n');
         pre.appendChild(code);
         toolbar.appendChild(label);
         toolbar.appendChild(copy);
         panel.appendChild(toolbar);
         panel.appendChild(pre);
+        if (window.Prism) window.Prism.highlightElement(code);
         copy.addEventListener('click', function(target, button) {
           return function() {
             var value = target.textContent;
