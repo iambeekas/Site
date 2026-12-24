@@ -169,7 +169,7 @@ export default {
     if (url.pathname === "/admin/api/login") return adminLogin(request,env);
     if (url.pathname === "/admin/api/logout") return adminLogout(request);
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
-    if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/index.html"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
+    if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
     return withSecurityHeaders(await env.ASSETS.fetch(request));
   }
 };
