@@ -92,7 +92,7 @@
     const heading = document.createElement("strong");
     heading.textContent = "Help improve Business Bikas Solution";
     const desc = document.createElement("p");
-    desc.textContent = "Allow anonymous, aggregated analytics to measure page visits and clicks. No names, form contents, or personal visitor profiles are collected.";
+    desc.textContent = "Allow privacy-focused analytics for page visits and sessions. Random first-party IDs are hashed on our server and session records expire after 35 days. No names, form contents, IP addresses, or full referrer URLs are stored.";
     desc.style.cssText = "margin:4px 0 0;color:#d1d5db;max-width:490px";
     copy.append(heading, desc);
     const actions = document.createElement("div");
