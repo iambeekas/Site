@@ -24,6 +24,25 @@
     }
     return path.length > 180 ? path.slice(0, 180) : path;
   }
+  function trackPageViewWhenReady() {
+    if (!/\/post(?:\.html?)?$/i.test(location.pathname) || document.querySelector(".post-title")) {
+      track("page_view", pageKey());
+      return;
+    }
+    const root = document.getElementById("post-root") || document.body;
+    let sent = false;
+    const send = () => {
+      if (sent) return;
+      sent = true;
+      observer.disconnect();
+      track("page_view", pageKey());
+    };
+    const observer = new MutationObserver(() => {
+      if (document.querySelector(".post-title")) send();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    setTimeout(send, 10000);
+  }
   function deviceType() {
     const width = window.innerWidth || 0;
     if (width < 600) return "mobile";
@@ -101,7 +120,7 @@
   function setChoice(value) {
     try { localStorage.setItem(CONSENT_KEY, value); } catch (_) {}
     renderConsent();
-    if (value === "yes") track("page_view", pageKey());
+    if (value === "yes") trackPageViewWhenReady();
     else queue = [];
   }
 
@@ -148,6 +167,6 @@
   } else {
     renderConsent();
   }
-  if (choice() === "yes") track("page_view", pageKey());
+  if (choice() === "yes") trackPageViewWhenReady();
   window.BikasBAnalytics = { track };
 })();
