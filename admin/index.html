@@ -294,7 +294,7 @@
   $("filters").addEventListener("submit",event=>{event.preventDefault();load()});
   $("pageSelect").addEventListener("change",()=>{if(latest){renderPageDetails(latest,$("pageSelect").value);renderClickTargets(latest,$("pageSelect").value)}});
   $("chartMetric").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
-  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});\n  $("chartMetric").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});\n  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
+  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
   (async()=>{try{const response=await fetch("/admin/api/analytics?start="+encodeURIComponent($("start").value)+"&end="+encodeURIComponent($("end").value),{credentials:"same-origin",cache:"no-store"});if(response.ok){latest=await response.json();render(latest);setStatus("Analytics loaded. Session analytics include only consenting visitors.");loadComparison($( "start").value,$("end").value);showDashboard();}}catch(e){setStatus(e.message,true)}})();
 })();
 </script>
