@@ -89,7 +89,6 @@ async function sessionAnalytics(request, env) {
   const digest=async value=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");};
   try {
     const [sid,vid]=await Promise.all([digest(p.sessionId),digest(p.visitorId)]);
-    await env.ANALYTICS_DB.prepare("DELETE FROM analytics_sessions WHERE last_seen < ?").bind(now-35*86400).run();
     await env.ANALYTICS_DB.prepare(`INSERT INTO analytics_sessions
       (session_hash,visitor_hash,day,started_at,last_seen,page_views,engaged,source,device_type,landing_page)
       VALUES (?,?,?,?,?,?,?, ?,?,?)
