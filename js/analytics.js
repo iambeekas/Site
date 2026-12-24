@@ -200,7 +200,7 @@
       let session = sessionStorage.getItem(SESSION_KEY);
       const last = Number(sessionStorage.getItem(ACTIVITY_KEY) || 0);
       if (!/^[a-f0-9]{32}$/i.test(session || "") || !last || Date.now()-last>SESSION_TIMEOUT) {
-        session = randomId(); sessionStorage.setItem(SESSION_KEY,session);
+        session = randomId(); sessionStorage.setItem(SESSION_KEY,session); sessionStarted = false; engagementSent = false;
       }
       sessionStorage.setItem(ACTIVITY_KEY,String(Date.now()));
       return {visitorId:visitor,sessionId:session};
@@ -212,6 +212,7 @@
     if (choice() !== "yes" || document.visibilityState === "hidden") return;
     const ids = sessionIdentity();
     if (!ids) return;
+    if (!sessionStarted && type !== "page_view") type = "page_view";
     if (type === "page_view" && sessionStarted) return;
     if (type === "engagement" && engagementSent) return;
     if (type === "page_view") sessionStarted = true;
