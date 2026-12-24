@@ -440,7 +440,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/contentful@10/dist/contentful.browser.min.js"></script>
   <script src="js/contentful-blog.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.4/beautifier.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
 <script>
 
@@ -481,7 +482,11 @@
         var pre = document.createElement('pre');
         var code = document.createElement('code');
         code.className = 'language-javascript';
-        code.textContent = collected.join('\n');
+        var source = collected.join('\n').replace(/^javascript\\s*/i, '').trim();
+        if (window.js_beautify) {
+          source = window.js_beautify(source, { indent_size: 2, preserve_newlines: true, max_preserve_newlines: 2 });
+        }
+        code.textContent = source;
         pre.appendChild(code);
         toolbar.appendChild(label);
         toolbar.appendChild(copy);
