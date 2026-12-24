@@ -203,7 +203,7 @@
     latest.devices.forEach(r=>rows.push(["Device",r.device_type,"completed",r.completed]));
     (latest.click_summary || []).forEach(r=>rows.push(["Clicks","",r.event_type,r.clicks]));
     (latest.click_targets || []).forEach(r=>rows.push(["Click target",r.target,r.event_type,r.clicks]));
-    (latest.pages || []).forEach(r=>rows.push(["Page",r.page_path,"views",r.views]),(latest.pages || []).forEach(r=>rows.push(["Page",r.page_path,"clicks",r.clicks]));
+    (latest.pages || []).forEach(r=>{rows.push(["Page",r.page_path,"views",r.views]);rows.push(["Page",r.page_path,"clicks",r.clicks]);rows.push(["Page",r.page_path,"downloads",r.downloads]);});
     latest.file_sizes.forEach(r=>rows.push(["File size",r.file_size_bucket,"completed",r.completed]));
     const blob=new Blob(["\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bikasb-analytics-"+latest.range.start+"-to-"+latest.range.end+".csv";a.click();URL.revokeObjectURL(url);
