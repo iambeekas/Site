@@ -189,9 +189,23 @@ export default {
     if (url.pathname === "/admin/api/analytics") { if (!(await validSession(request,env))) return json({error:"Authentication required"},401); return adminAnalytics(request,env); }
     if (url.pathname === "/admin" || url.pathname === "/admin/") { const target=new URL(request.url); target.pathname="/admin/"; return withSecurityHeaders(await env.ASSETS.fetch(new Request(target.toString(),request))); }
     if (url.pathname === "/tools.html") {
-      return new Response("Tools route reached successfully. The Worker is running.", {
-        headers: { "content-type": "text/plain; charset=utf-8" }
-      });
+      try {
+        const response = await env.ASSETS.fetch(request);
+        return new Response(JSON.stringify({
+          assetFetch: "completed",
+          status: response.status,
+          contentType: response.headers.get("content-type"),
+          contentLength: response.headers.get("content-length")
+        }, null, 2), {
+          status: 200,
+          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+        });
+      } catch (error) {
+        return new Response("ASSET FETCH ERROR:\\n" + String(error && (error.stack || error)), {
+          status: 500,
+          headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+        });
+      }
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
