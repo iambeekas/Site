@@ -59,6 +59,11 @@
     <article class="metric"><span class="label">Completion rate*</span><strong id="rate">—</strong></article>
     <article class="metric"><span class="label">Average processing time</span><strong id="duration">—</strong></article>
     <article class="metric"><span class="label">Reporting period</span><strong id="period" style="font-size:1rem;letter-spacing:0">—</strong></article>
+    <article class="metric"><span class="label">Total clicks</span><strong id="totalClicks">—</strong></article>
+    <article class="metric"><span class="label">Button clicks</span><strong id="buttonClicks">—</strong></article>
+    <article class="metric"><span class="label">Internal link clicks</span><strong id="internalClicks">—</strong></article>
+    <article class="metric"><span class="label">External link clicks</span><strong id="externalClicks">—</strong></article>
+    <article class="metric"><span class="label">Downloads clicked</span><strong id="downloadClicks">—</strong></article>
   </section>
   <section class="grid">
     <article class="panel"><h2>Daily activity</h2><div id="daily" class="bars"><p class="empty">Waiting for data…</p></div></article>
@@ -67,6 +72,10 @@
   <section class="grid">
     <article class="panel"><h2>Most-used tools</h2><div class="table-wrap"><table><thead><tr><th>Tool</th><th class="num">Selections</th><th class="num">Completed</th><th class="num">Failed</th><th class="num">Avg. time</th></tr></thead><tbody id="tools"><tr><td colspan="5" class="empty">Waiting for data…</td></tr></tbody></table></div></article>
     <article class="panel"><h2>Completed processing by file-size category</h2><div id="sizes" class="bars"><p class="empty">Waiting for data…</p></div></article>
+  </section>
+  <section class="panel" style="margin-top:16px">
+    <h2>Most-clicked elements</h2>
+    <div class="table-wrap"><table><thead><tr><th>Page / element</th><th>Interaction</th><th class="num">Clicks</th></tr></thead><tbody id="clickTargets"><tr><td colspan="3" class="empty">Waiting for data…</td></tr></tbody></table></div>
   </section>
   <p class="foot">*Completion rate = completed ÷ (completed + failed). Metrics are aggregated by day; only visitors who consented to optional analytics are represented. No individual visitor records are available in this dashboard.</p>
 </div>
@@ -123,6 +132,21 @@
     $("completed").textContent=number(s.processing_completed);$("failed").textContent=number(s.processing_failed);
     $("started").textContent=number(s.processing_started);$("rate").textContent=s.success_rate+"%";
     $("duration").textContent=duration(s.average_duration_ms);$("period").textContent=data.range.start+" – "+data.range.end;
+    const clickCounts = Object.fromEntries((data.click_summary || []).map(row => [row.event_type, Number(row.clicks || 0)]));
+    const totalClicks = Object.values(clickCounts).reduce((sum, value) => sum + value, 0);
+    $("totalClicks").textContent=number(totalClicks); $("buttonClicks").textContent=number(clickCounts.button_click || 0);
+    $("internalClicks").textContent=number(clickCounts.internal_link_click || 0); $("externalClicks").textContent=number(clickCounts.external_link_click || 0);
+    $("downloadClicks").textContent=number(clickCounts.download_click || 0);
+    const clickBody=$("clickTargets"); clickBody.replaceChildren();
+    if(!(data.click_targets || []).length){clickBody.innerHTML="<tr><td colspan=\"3\" class=\"empty\">No click activity for this period.</td></tr>"}
+    (data.click_targets || []).forEach(row=>{
+      const tr=document.createElement("tr");
+      const typeLabels={button_click:"Button",internal_link_click:"Internal link",external_link_click:"External link",download_click:"Download"};
+      [row.target.replace(/_/g," / "),typeLabels[row.event_type]||row.event_type,number(row.clicks)].forEach((value,index)=>{
+        const td=document.createElement("td"); td.textContent=value; if(index===2)td.className="num"; tr.append(td);
+      });
+      clickBody.append(tr);
+    });
     const days=data.daily.slice(-30);
     bars("daily",days,"page_views",r=>r.day);
     bars("devices",data.devices,"completed",r=>r.device_type);
@@ -158,6 +182,8 @@
     latest.daily.forEach(r=>["page_views","completed","failed"].forEach(k=>rows.push(["Daily",r.day,k,r[k]])));
     latest.tools.forEach(r=>["selections","started","completed","failed","duration_ms_total"].forEach(k=>rows.push(["Tool",r.tool_id,k,r[k]])));
     latest.devices.forEach(r=>rows.push(["Device",r.device_type,"completed",r.completed]));
+    (latest.click_summary || []).forEach(r=>rows.push(["Clicks","",r.event_type,r.clicks]));
+    (latest.click_targets || []).forEach(r=>rows.push(["Click target",r.target,r.event_type,r.clicks]));
     latest.file_sizes.forEach(r=>rows.push(["File size",r.file_size_bucket,"completed",r.completed]));
     const blob=new Blob(["\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bikasb-analytics-"+latest.range.start+"-to-"+latest.range.end+".csv";a.click();URL.revokeObjectURL(url);
