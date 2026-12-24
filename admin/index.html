@@ -57,6 +57,7 @@
   <section class="metrics" aria-label="Session analytics">
     <article class="metric"><span class="label">Estimated unique visitors*</span><strong id="uniqueVisitors">—</strong></article>
     <article class="metric"><span class="label">Sessions</span><strong id="sessions">—</strong></article>
+    <article class="metric"><span class="label">Returning visitors*</span><strong id="returningVisitors">—</strong></article>
     <article class="metric"><span class="label">Bounce rate*</span><strong id="bounceRate">—</strong></article>
     <article class="metric"><span class="label">Avg. session duration*</span><strong id="sessionDuration">—</strong></article>
     <article class="metric"><span class="label">Engaged sessions</span><strong id="engagedSessions">—</strong></article>
@@ -158,6 +159,7 @@
     const ss=data.sessions||{};
     $("uniqueVisitors").textContent=number(ss.unique_visitors);
     $("sessions").textContent=number(ss.sessions);
+    $("returningVisitors").textContent=number(ss.returning_visitors);
     $("bounceRate").textContent=(ss.bounce_rate||0)+"%";
     $("sessionDuration").textContent=duration((ss.avg_duration_seconds||0)*1000);
     $("engagedSessions").textContent=number(ss.engaged_sessions);
