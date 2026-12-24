@@ -232,7 +232,7 @@
     const timer = setInterval(heartbeat,20000);
     document.addEventListener("visibilitychange",() => {
       if (document.visibilityState === "visible") heartbeat();
-      else clearInterval(timer);
+      else return;
     });
   }
 
