@@ -120,8 +120,8 @@
   function setChoice(value) {
     try { localStorage.setItem(CONSENT_KEY, value); } catch (_) {}
     renderConsent();
-    if (value === "yes") trackPageViewWhenReady();
-    else queue = [];
+    if (value === "yes") { trackPageViewWhenReady(); startSessionMeasurement(); }
+    else { queue = []; try { localStorage.removeItem(VISITOR_KEY); sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVITY_KEY); } catch (_) {} }
   }
 
   document.addEventListener("click", event => {
@@ -161,12 +161,87 @@
     panel.style.display = "flex";
     panel.scrollIntoView({ behavior: "smooth", block: "center" });
   });
+
+  const VISITOR_KEY = "bikasb-analytics-visitor-v2";
+  const SESSION_KEY = "bikasb-analytics-session-v2";
+  const ACTIVITY_KEY = "bikasb-analytics-activity-v2";
+  const SESSION_TIMEOUT = 30 * 60 * 1000;
+  function randomId() {
+    const bytes = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+    return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+  }
+  function sourceCategory() {
+    let host = "";
+    try { host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./,""); } catch (_) {}
+    const params = new URLSearchParams(location.search);
+    const campaign = (params.get("utm_source") || "").toLowerCase();
+    const candidate = campaign || host;
+    if (!candidate) return "direct";
+    if (/google/.test(candidate)) return "google";
+    if (/bing/.test(candidate)) return "bing";
+    if (/yahoo/.test(candidate)) return "yahoo";
+    if (/facebook|fb\./.test(candidate)) return "facebook";
+    if (/instagram/.test(candidate)) return "instagram";
+    if (/linkedin/.test(candidate)) return "linkedin";
+    if (/youtube|youtu\.be/.test(candidate)) return "youtube";
+    if (/chatgpt|openai/.test(candidate)) return "chatgpt";
+    return "other";
+  }
+  function sessionIdentity() {
+    try {
+      let visitor = localStorage.getItem(VISITOR_KEY);
+      if (!/^[a-f0-9]{32}$/i.test(visitor || "")) {
+        visitor = randomId(); localStorage.setItem(VISITOR_KEY,visitor);
+      }
+      let session = sessionStorage.getItem(SESSION_KEY);
+      const last = Number(sessionStorage.getItem(ACTIVITY_KEY) || 0);
+      if (!/^[a-f0-9]{32}$/i.test(session || "") || !last || Date.now()-last>SESSION_TIMEOUT) {
+        session = randomId(); sessionStorage.setItem(SESSION_KEY,session);
+      }
+      sessionStorage.setItem(ACTIVITY_KEY,String(Date.now()));
+      return {visitorId:visitor,sessionId:session};
+    } catch (_) { return null; }
+  }
+  let sessionStarted = false;
+  let engagementSent = false;
+  function sendSession(type) {
+    if (choice() !== "yes" || document.visibilityState === "hidden") return;
+    const ids = sessionIdentity();
+    if (!ids) return;
+    if (type === "page_view" && sessionStarted) return;
+    if (type === "engagement" && engagementSent) return;
+    if (type === "page_view") sessionStarted = true;
+    if (type === "engagement") engagementSent = true;
+    const payload = {
+      type, ...ids, page: pagePath(), source: sourceCategory(), deviceType: deviceType()
+    };
+    fetch("/api/analytics/session", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload), credentials:"same-origin", cache:"no-store", keepalive:true
+    }).catch(()=>{});
+  }
+  function startSessionMeasurement() {
+    if (choice() !== "yes") return;
+    sendSession("page_view");
+    const heartbeat = () => sendSession("heartbeat");
+    const onEngagement = () => sendSession("engagement");
+    document.addEventListener("click",onEngagement,{once:true,passive:true});
+    document.addEventListener("scroll",onEngagement,{once:true,passive:true});
+    const timer = setInterval(heartbeat,20000);
+    document.addEventListener("visibilitychange",() => {
+      if (document.visibilityState === "visible") heartbeat();
+      else clearInterval(timer);
+    });
+  }
+
   window.addEventListener("pagehide", flush);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", renderConsent, { once: true });
   } else {
     renderConsent();
   }
-  if (choice() === "yes") trackPageViewWhenReady();
+  if (choice() === "yes") { trackPageViewWhenReady(); startSessionMeasurement(); }
   window.BikasBAnalytics = { track };
 })();
