@@ -269,6 +269,9 @@
     const rows=[["Section","Date or tool","Metric","Value"]];
     const s=latest.summary;
     Object.entries(s).forEach(([key,value])=>rows.push(["Summary","",key,value]));
+    Object.entries(latest.sessions||{}).forEach(([key,value])=>rows.push(["Sessions","",key,value]));
+    (latest.sources||[]).forEach(r=>rows.push(["Source",r.source,"sessions",r.sessions]));
+    (latest.landing_pages||[]).forEach(r=>rows.push(["Landing page",r.landing_page,"sessions",r.sessions]));
     latest.daily.forEach(r=>["page_views","completed","failed"].forEach(k=>rows.push(["Daily",r.day,k,r[k]])));
     latest.tools.forEach(r=>["selections","started","completed","failed","duration_ms_total"].forEach(k=>rows.push(["Tool",r.tool_id,k,r[k]])));
     latest.devices.forEach(r=>rows.push(["Device",r.device_type,"completed",r.completed]));
