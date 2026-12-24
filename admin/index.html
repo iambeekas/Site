@@ -29,6 +29,10 @@
     .bars{display:grid;gap:9px}.bar-row{display:grid;grid-template-columns:minmax(80px,120px) 1fr 48px;gap:9px;align-items:center;font-size:.8rem}
     .bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track{height:10px;background:var(--acca-cool-gray,#eef2f7);border-radius:99px;overflow:hidden}.fill{height:100%;background:#c8102e;border-radius:99px;min-width:0}
     .bar-value{text-align:right;font-variant-numeric:tabular-nums}
+    .chart-tools{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}.chart-tools select{padding:7px 9px;border:1px solid var(--border-tint,#dbe1ea);border-radius:7px;background:var(--bg-color,#fff);color:inherit}
+    .chart{width:100%;min-height:230px;overflow:visible}.chart svg{width:100%;height:auto;display:block}.chart text{fill:var(--muted-text,#64748b);font:11px system-ui}.chart .gridline{stroke:var(--border-tint,#dbe1ea);stroke-width:1}.chart .series{fill:none;stroke:#c8102e;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}.chart .point{fill:#c8102e;stroke:var(--card-bg,#fff);stroke-width:2}.chart .bar{fill:#c8102e;opacity:.82}.chart .bar:hover,.chart .point:hover{opacity:.65}
+    .compare{display:flex;gap:18px;flex-wrap:wrap}.compare strong{font-size:1.2rem}.compare small{display:block;color:var(--muted-text,#64748b)}
+    .positive{color:#16834a}.negative{color:#c0392b}
     .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--border-tint,#dbe1ea);white-space:nowrap}th{font-size:.76rem;color:var(--muted-text,#64748b);font-weight:700}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     .empty{color:var(--muted-text,#64748b);padding:12px 0}.foot{color:var(--muted-text,#64748b);font-size:.8rem;margin-top:18px}
     @media(max-width:850px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}}
@@ -50,6 +54,15 @@
     <button id="export" class="secondary" type="button" disabled>Export CSV</button>
   </form>
   <p class="status" id="status" role="status">Checking your secure admin session…</p>
+  <section class="metrics" aria-label="Session analytics">
+    <article class="metric"><span class="label">Estimated unique visitors*</span><strong id="uniqueVisitors">—</strong></article>
+    <article class="metric"><span class="label">Sessions</span><strong id="sessions">—</strong></article>
+    <article class="metric"><span class="label">Bounce rate*</span><strong id="bounceRate">—</strong></article>
+    <article class="metric"><span class="label">Avg. session duration*</span><strong id="sessionDuration">—</strong></article>
+    <article class="metric"><span class="label">Engaged sessions</span><strong id="engagedSessions">—</strong></article>
+    <article class="metric"><span class="label">Pages per session</span><strong id="pagesPerSession">—</strong></article>
+  </section>
+  <section class="panel" style="margin-bottom:16px"><h2>Period comparison</h2><p class="sub" style="margin:0 0 12px">Current period compared with the immediately preceding period of equal length.</p><div class="compare" id="comparison"><span>Loading comparison…</span></div></section>
   <section class="metrics" aria-label="Summary metrics">
     <article class="metric"><span class="label">Page views</span><strong id="pageViews">—</strong></article>
     <article class="metric"><span class="label">Tool selections</span><strong id="selections">—</strong></article>
@@ -66,7 +79,9 @@
     <article class="metric"><span class="label">Downloads clicked</span><strong id="downloadClicks">—</strong></article>
   </section>
   <section class="grid">
-    <article class="panel"><h2>Daily activity</h2><div id="daily" class="bars"><p class="empty">Waiting for data…</p></div></article>
+    <article class="panel"><h2>Traffic over time</h2>
+      <div class="chart-tools"><label>Metric <select id="chartMetric"><option value="page_views">Page views</option><option value="completed">Completed tasks</option><option value="failed">Failed tasks</option></select></label><label>Display <select id="chartType"><option value="line">Line</option><option value="bar">Bars</option></select></label></div>
+      <div id="daily" class="chart"><p class="empty">Waiting for data…</p></div></article>
     <article class="panel"><h2>Page views by device</h2><div id="devices" class="bars"><p class="empty">Waiting for data…</p></div></article>
   </section>
   <section class="grid">
@@ -85,7 +100,7 @@
     <h2 style="margin-top:20px">Most-clicked elements</h2>
     <div class="table-wrap"><table><thead><tr><th>Page / element</th><th>Interaction</th><th class="num">Clicks</th></tr></thead><tbody id="clickTargets"><tr><td colspan="3" class="empty">Waiting for data…</td></tr></tbody></table></div>
   </section>
-  <p class="foot">*Completion rate = completed ÷ (completed + failed). Metrics are aggregated by day; only visitors who consented to optional analytics are represented. No individual visitor records are available in this dashboard.</p>
+  <p class="foot">*Session analytics are available from the Analytics V2 launch onward and only for consenting visitors. Visitor IDs are random first-party identifiers hashed by the Worker; session records expire after 35 days. Unique visitors are distinct pseudonymous IDs in the selected period. Bounce = one page view and no recorded engagement. Session duration is an activity-based estimate capped at 30 minutes. Historical tool metrics remain available independently.</p>
 </div>
 </main>
 <script>
@@ -179,6 +194,50 @@
     const names={button_click:"Button",internal_link_click:"Internal link",external_link_click:"External link",download_click:"Download"};
     rows.forEach(r=>{const tr=document.createElement("tr");[r.page_path+" · "+r.target.replace(/_/g," / "),names[r.event_type]||r.event_type,number(r.clicks)].forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===2)td.className="num";tr.append(td)});body.append(tr)});
   }
+
+  function drawDailyChart(rows){
+    const root=$("daily");root.replaceChildren();
+    if(!rows.length){root.textContent="No daily activity for this period.";return}
+    const metric=$("chartMetric").value,type=$("chartType").value;
+    const data=rows.slice(-60),w=760,h=230,left=42,right=12,top=12,bottom=34;
+    const max=Math.max(1,...data.map(r=>Number(r[metric]||0))),plotW=w-left-right,plotH=h-top-bottom;
+    const x=i=>left+(data.length===1?plotW/2:i*plotW/(data.length-1));
+    const y=v=>top+plotH-(Number(v||0)/max)*plotH;
+    let svg='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Daily '+metric+' chart">';
+    for(let i=0;i<=4;i++){const yy=top+plotH*i/4,val=Math.round(max*(4-i)/4);svg+='<line class="gridline" x1="'+left+'" y1="'+yy+'" x2="'+(w-right)+'" y2="'+yy+'"/><text x="'+(left-8)+'" y="'+(yy+4)+'" text-anchor="end">'+val+'</text>'}
+    if(type==="bar"){
+      const slot=plotW/data.length,bw=Math.max(2,slot*.62);
+      data.forEach((r,i)=>{const v=Number(r[metric]||0),xx=left+i*slot+(slot-bw)/2,yy=y(v);svg+='<rect class="bar" x="'+xx+'" y="'+yy+'" width="'+bw+'" height="'+(top+plotH-yy)+'"><title>'+r.day+': '+v+'</title></rect>'});
+    }else{
+      const points=data.map((r,i)=>x(i)+","+y(r[metric])).join(" ");
+      svg+='<polyline class="series" points="'+points+'"/>';
+      data.forEach((r,i)=>{const v=Number(r[metric]||0);svg+='<circle class="point" cx="'+x(i)+'" cy="'+y(v)+'" r="4"><title>'+r.day+': '+v+'</title></circle>'});
+    }
+    [0,Math.floor((data.length-1)/2),data.length-1].forEach(i=>{if(i>=0){svg+='<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle">'+data[i].day.slice(5)+'</text>'}});
+    svg+='</svg>';root.innerHTML=svg;
+  }
+  async function loadComparison(start,end){
+    const days=(Date.parse(end+"T00:00:00Z")-Date.parse(start+"T00:00:00Z"))/86400000+1;
+    const previousEnd=new Date(Date.parse(start+"T00:00:00Z")-86400000).toISOString().slice(0,10);
+    const previousStart=new Date(Date.parse(previousEnd+"T00:00:00Z")-(days-1)*86400000).toISOString().slice(0,10);
+    const root=$("comparison");root.textContent="Loading comparison…";
+    try{
+      const response=await fetch("/admin/api/analytics?start="+previousStart+"&end="+previousEnd,{credentials:"same-origin",cache:"no-store"});
+      if(!response.ok)throw new Error("unavailable");
+      const old=await response.json(),now=latest;
+      const items=[["Page views",now.summary.page_views,old.summary.page_views],["Sessions",(now.sessions||{}).sessions||0,(old.sessions||{}).sessions||0],["Completed tasks",now.summary.processing_completed,old.summary.processing_completed]];
+      root.replaceChildren();
+      items.forEach(([name,current,prior])=>{
+        const delta=prior?((current-prior)/prior*100):null;
+        const wrap=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");
+        strong.textContent=delta===null?(current+" · no prior baseline"):(delta>0?"+":"")+delta.toFixed(1)+"%";
+        strong.className=delta===null?"":delta>=0?"positive":"negative";
+        small.textContent=name+": "+number(current)+" vs "+number(prior);
+        wrap.append(strong,small);root.append(wrap);
+      });
+    }catch(_){root.textContent="Comparison is not available for this period yet."}
+  }
+
   async function load(){
     const start=$("start").value,end=$("end").value;
     if(!start||!end||start>end){setStatus("Choose a valid date range.",true);return}
@@ -188,7 +247,7 @@
       const response=await fetch("/admin/api/analytics?start="+encodeURIComponent(start)+"&end="+encodeURIComponent(end),{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
       if(response.status===401)throw new Error("Your admin session has expired. Please sign in again.");
       if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.error||"Analytics request failed ("+response.status+").")}
-      latest=await response.json();render(latest);setStatus("Analytics loaded. Data is aggregated and contains no individual visitor profiles.");
+      latest=await response.json();render(latest);setStatus("Analytics loaded. Session analytics include only consenting visitors.");loadComparison(start,end);
     }catch(error){latest=null;setStatus(error.message||"Unable to load analytics.",true)}
     finally{$("apply").disabled=false}
   }
@@ -216,8 +275,8 @@
   });
   $("logout").addEventListener("click",async()=>{await fetch("/admin/api/logout",{method:"POST",credentials:"same-origin"}).catch(()=>{});latest=null;dashboard.hidden=true;loginPanel.hidden=false;setStatus("Signed out.");});
   $("filters").addEventListener("submit",event=>{event.preventDefault();load()});
-  $("pageSelect").addEventListener("change",()=>{if(latest){renderPageDetails(latest,$("pageSelect").value);renderClickTargets(latest,$("pageSelect").value)}});
-  (async()=>{try{const response=await fetch("/admin/api/analytics?start="+encodeURIComponent($("start").value)+"&end="+encodeURIComponent($("end").value),{credentials:"same-origin",cache:"no-store"});if(response.ok){latest=await response.json();render(latest);setStatus("Analytics loaded. Data is aggregated and contains no individual visitor profiles.");showDashboard();}}catch(e){setStatus(e.message,true)}})();
+  $("pageSelect").addEventListener("change",()=>{if(latest){renderPageDetails(latest,$("pageSelect").value);renderClickTargets(latest,$("pageSelect").value)}});\n  $("chartMetric").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});\n  $("chartType").addEventListener("change",()=>{if(latest)drawDailyChart(latest.daily||[])});
+  (async()=>{try{const response=await fetch("/admin/api/analytics?start="+encodeURIComponent($("start").value)+"&end="+encodeURIComponent($("end").value),{credentials:"same-origin",cache:"no-store"});if(response.ok){latest=await response.json();render(latest);setStatus("Analytics loaded. Session analytics include only consenting visitors.");loadComparison($( "start").value,$("end").value);showDashboard();}}catch(e){setStatus(e.message,true)}})();
 })();
 </script>
 </body>
