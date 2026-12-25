@@ -12,7 +12,7 @@ const TOOL_IDS = new Set([
   "pdf-word", "ocr", "text"
 ]);
 const DEVICE_TYPES = new Set(["mobile", "tablet", "desktop", "unknown"]);
-const FILE_SIZE_BUCKETS = new Set(["unknown","lt_1mb","1_5mb","5_10mb","10_25mb"]);
+const FILE_SIZE_BUCKETS = new Set(["unknown","lt_1mb","1_5mb","5_10mb","10_25mb","25_50mb","50_100mb","over_100mb"]);
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "x-frame-options": "SAMEORIGIN",
