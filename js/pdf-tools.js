@@ -37,7 +37,7 @@
   const progress=$('processing-progress');
   const setStatus=(message,type='')=>{status.textContent=message;status.className='status '+type;if(progress)progress.classList.toggle('hidden',!run.disabled);};
   const getFiles=()=>Array.from(input.files||[]);
-  const MAX_TOTAL_BYTES=25*1024*1024; const checkFiles=(files)=>{if(!files.length)throw Error('Please select a file first.');const total=files.reduce((n,f)=>n+f.size,0);if(total>MAX_TOTAL_BYTES)throw Error('The combined upload limit is 25 MB per operation. Your selection is '+(total/1024/1024).toFixed(2)+' MB. Remove some files and try again.');};
+  const MAX_TOTAL_BYTES=100*1024*1024; const checkFiles=(files)=>{if(!files.length)throw Error('Please select a file first.');const total=files.reduce((n,f)=>n+f.size,0);if(total>MAX_TOTAL_BYTES)throw Error('The combined upload limit is 100 MB per operation. Your selection is '+(total/1024/1024).toFixed(2)+' MB. Remove some files and try again.');};
   const read=async file=>new Uint8Array(await file.arrayBuffer());
   // Decode each selected image fully and normalise it to a white-backed JPEG.
   // This avoids browser-specific PNG/WebP decoding differences that can produce empty pages.
