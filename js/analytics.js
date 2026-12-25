@@ -69,7 +69,10 @@
     if (total < 1024 * 1024) return "lt_1mb";
     if (total < 5 * 1024 * 1024) return "1_5mb";
     if (total < 10 * 1024 * 1024) return "5_10mb";
-    return "10_25mb";
+    if (total <= 25 * 1024 * 1024) return "10_25mb";
+    if (total <= 50 * 1024 * 1024) return "25_50mb";
+    if (total <= 100 * 1024 * 1024) return "50_100mb";
+    return "over_100mb";
   }
   function track(type, targetId, files, durationMs) {
     if (choice() !== "yes") return;
